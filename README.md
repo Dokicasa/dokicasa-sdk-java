@@ -36,53 +36,38 @@ stessi nomi, stesse regole su ritentativi ed errori.
 
 ## Installazione
 
-Il pacchetto si installa da [JitPack](https://jitpack.io/#Dokicasa/dokicasa-sdk-java), che lo compila
-dal repository GitHub.
+Il pacchetto è su Maven Central: `it.dokicasa:dokicasa-sdk-java`. Serve Java 11 o successivo,
+l'unica dipendenza è Jackson.
 
 **Maven**
 
 ```xml
-<repositories>
-    <repository>
-        <id>jitpack.io</id>
-        <url>https://jitpack.io</url>
-    </repository>
-</repositories>
-
-<dependencies>
-    <dependency>
-        <groupId>com.github.Dokicasa</groupId>
-        <artifactId>dokicasa-sdk-java</artifactId>
-        <version>v0.1.0</version>
-    </dependency>
-</dependencies>
+<dependency>
+    <groupId>it.dokicasa</groupId>
+    <artifactId>dokicasa-sdk-java</artifactId>
+    <version>0.1.0</version>
+</dependency>
 ```
 
 **Gradle (Groovy)**
 
 ```groovy
-repositories {
-    mavenCentral()
-    maven { url 'https://jitpack.io' }
-}
-
 dependencies {
-    implementation 'com.github.Dokicasa:dokicasa-sdk-java:v0.1.0'
+    implementation 'it.dokicasa:dokicasa-sdk-java:0.1.0'
 }
 ```
 
 **Gradle (Kotlin)**
 
 ```kotlin
-repositories {
-    mavenCentral()
-    maven("https://jitpack.io")
-}
-
 dependencies {
-    implementation("com.github.Dokicasa:dokicasa-sdk-java:v0.1.0")
+    implementation("it.dokicasa:dokicasa-sdk-java:0.1.0")
 }
 ```
+
+In alternativa lo stesso pacchetto si prende da [JitPack](https://jitpack.io/#Dokicasa/dokicasa-sdk-java),
+che lo compila dal repository GitHub: repository `https://jitpack.io` e dipendenza
+`com.github.Dokicasa:dokicasa-sdk-java:v0.1.0`.
 
 ## Avvio rapido
 
