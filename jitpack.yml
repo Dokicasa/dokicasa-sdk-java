@@ -1,0 +1,5 @@
+# JitPack: compila con JDK 17 (bytecode Java 11) e pubblica jar, sorgenti e javadoc
+jdk:
+  - openjdk17
+install:
+  - ./mvnw -B install -DskipTests
