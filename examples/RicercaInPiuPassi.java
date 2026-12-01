@@ -1,13 +1,13 @@
-// Ricerche in piu' passi: quando l'API chiede di scegliere (piu' immobili, sezioni, omonimi)
+// Ricerche in piu' passi: prima le scelte, poi si rilancia la stessa richiesta con il valore scelto
 
-import com.fasterxml.jackson.databind.JsonNode;
 import it.dokicasa.sdk.DokicasaClient;
-import it.dokicasa.sdk.Params;
-import it.dokicasa.sdk.ScanType;
+import it.dokicasa.sdk.exception.ScanFailedException;
+import it.dokicasa.sdk.scanner.model.Person;
+import it.dokicasa.sdk.scanner.model.ScannerRequest;
+import it.dokicasa.sdk.scanner.request.ImmobiliByName;
+import it.dokicasa.sdk.scanner.request.ListAddresses;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
+import java.util.Map;
 
 public class RicercaInPiuPassi {
     public static void main(String[] args) {
@@ -15,19 +15,46 @@ public class RicercaInPiuPassi {
                 .environment(System.getenv().getOrDefault("DOKICASA_ENV", "sandbox"))
                 .build();
 
-        Params dati = Params.of("comune", "Roma", "provincia", "RM", "foglio", "123",
-                "particella", String.valueOf(ThreadLocalRandom.current().nextInt(100, 9100)),
-                "search_catasto_type", "F", "tipo_visura", "ANALITICA", "enable_multi_step", true);
-        JsonNode visura = dk.scanner().run(ScanType.VISURA_CATASTO, dati);
-
-        if (visura.path("result").path("needs_selection").asBoolean(false)) {
-            JsonNode opzioni = visura.path("result").path("rows_immobili");
-            List<String> etichette = new ArrayList<>();
-            opzioni.forEach(o -> etichette.add(o.path("label").asText()));
-            System.out.println("Da scegliere: " + etichette);
-            String scelta = opzioni.path(0).path("value").asText();
-            visura = dk.scanner().run(ScanType.VISURA_CATASTO, dati.merge(Params.of("selected_value", scelta)));
+        // Ricerca per indirizzo: passo 1 le vie che somigliano, passo 2 le unita' della via scelta
+        ListAddresses cerca = ListAddresses.builder().indirizzo("Via Guglielmo Marconi").comune("Monsummano Terme").provincia("PT").build();
+        Map<String, String> vie = dk.scanner().run(cerca).addresses();
+        System.out.println(vie.size() + " vie: " + vie.values());
+        if (!vie.isEmpty()) {
+            String scelta = vie.keySet().iterator().next();
+            ScannerRequest via = dk.scanner().run(cerca.toBuilder().addressValue(scelta).build());
+            int count = 0;
+            for (var unit : dk.scanner().units(via)) {
+                count++;
+            }
+            System.out.println(count + " unita' in " + vie.get(scelta).trim());
         }
-        System.out.println("visura #" + visura.get("id") + ": " + visura.path("result").path("pdf_path").asText());
+
+        // Immobili da nome e cognome: passo 1 gli omonimi fra cui scegliere. Con un nome molto
+        // comune Sister risponde "troppi risultati": ERROR con details TOO_MANY_RESULTS, non si paga.
+        ImmobiliByName persona = ImmobiliByName.builder().firstName("Mario").lastName("Rossi").build();
+        ScannerRequest passo1;
+        try {
+            passo1 = dk.scanner().run(persona);
+        } catch (ScanFailedException e) {
+            if ("TOO_MANY_RESULTS".equals(e.getRequest().path("details").asText())) {
+                System.out.println("troppi omonimi per " + persona.firstName() + " " + persona.lastName()
+                        + ": serve un nome meno comune o il codice fiscale (TaxData)");
+                return;
+            }
+            throw e;
+        }
+        if (passo1.needsSelection()) {
+            for (Person omonimo : passo1.choices()) {
+                System.out.printf("  %s %s nato il %s a %s%n", omonimo.cognome(), omonimo.nome(), omonimo.dataNascita(), omonimo.luogoNascita());
+            }
+            Person scelta = passo1.choices().get(0);
+            // value() va rimandato identico: l'SDK non lo tocca
+            ScannerRequest passo2 = dk.scanner().run(persona.toBuilder().selectedValue(scelta.value()).build());
+            int count = 0;
+            for (var unit : dk.scanner().units(passo2)) {
+                count++;
+            }
+            System.out.println(count + " immobili di " + scelta.cognome() + " " + scelta.nome());
+        }
     }
 }

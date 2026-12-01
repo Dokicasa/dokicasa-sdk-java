@@ -42,7 +42,7 @@ import java.util.function.Supplier;
  */
 public final class DokicasaClient {
     /** Versione dell'SDK (nello User-Agent: dokicasa-java/VERSION). */
-    public static final String VERSION = "0.1.0";
+    public static final String VERSION = "0.2.0";
 
     /** Timeout di default di ogni chiamata HTTP: 60 secondi. */
     public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(60);

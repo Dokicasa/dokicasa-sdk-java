@@ -1,13 +1,14 @@
-// Visura catastale: lancio, avanzamento, download del PDF su file (a blocchi)
+// Visura catastale: richiesta tipizzata, avanzamento, esito negativo, download del PDF su file (a blocchi)
 
-import com.fasterxml.jackson.databind.JsonNode;
 import it.dokicasa.sdk.DokicasaClient;
 import it.dokicasa.sdk.DownloadedFile;
-import it.dokicasa.sdk.Params;
 import it.dokicasa.sdk.ScanOptions;
-import it.dokicasa.sdk.ScanType;
+import it.dokicasa.sdk.scanner.enums.TipoVisura;
+import it.dokicasa.sdk.scanner.model.ScannerRequest;
+import it.dokicasa.sdk.scanner.request.VisuraCatasto;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class VisuraCatastale {
@@ -18,15 +19,25 @@ public class VisuraCatastale {
                 .build();
 
         // particella casuale: l'API blocca come doppione la stessa ricerca di documenti per un'ora
-        Params dati = Params.of("comune", "Roma", "provincia", "RM", "foglio", "123",
-                "particella", String.valueOf(ThreadLocalRandom.current().nextInt(100, 9100)),
-                "subalterno", "3", "search_catasto_type", "F", "tipo_visura", "ANALITICA");
+        VisuraCatasto richiesta = VisuraCatasto.builder()
+                .comune("Roma")
+                .provincia("RM")
+                .foglio("123")
+                .particella(String.valueOf(ThreadLocalRandom.current().nextInt(100, 9100)))
+                .subalterno("3")
+                .tipoVisura(TipoVisura.ANALITICA)
+                .build();   // InvalidRequestException qui se un parametro e' sbagliato: nessuna chiamata
 
-        JsonNode visura = dk.scanner().run(ScanType.VISURA_CATASTO, dati, ScanOptions.builder()
+        ScannerRequest visura = dk.scanner().run(richiesta, ScanOptions.builder()
                 .onProgress(p -> System.out.printf("  %-9s %3.0f%%%n", p.status(), p.percentage()))
                 .build());
-        System.out.println("ricerca #" + visura.get("id") + " " + visura.get("status").asText());
+        System.out.println("ricerca #" + visura.id() + " " + visura.status() + " in "
+                + Duration.between(visura.createdAt(), visura.finishedAt()).toSeconds() + " secondi");
 
+        if (visura.isNegative()) {
+            System.out.println("nessun documento per questo immobile");
+            return;
+        }
         // una cartella esistente: il nome del file arriva dal server
         DownloadedFile file = dk.scanner().downloadDocument(visura, Path.of(System.getProperty("java.io.tmpdir")));
         System.out.println("salvata " + file.path() + " (" + file.bytes() + " byte)");

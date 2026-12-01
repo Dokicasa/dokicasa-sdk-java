@@ -145,4 +145,13 @@ class ErrorsTest extends TestBase {
     void everyErrorIsUnchecked() {
         assertTrue(RuntimeException.class.isAssignableFrom(DokicasaException.class));
     }
+
+    @Test
+    void ilMessaggioDel422DiceIlMotivo() {
+        ApiException fields = ApiException.fromResponse(422, node(map("data", map("foglio", java.util.List.of("Il foglio non e' valido"), "comune", java.util.List.of("Obbligatorio")))), "POST", "u", null);
+        assertEquals("foglio: Il foglio non e' valido; comune: Obbligatorio", fields.getMessage());
+
+        ApiException duplicate = ApiException.fromResponse(422, node(map("data", map("duplicate", java.util.List.of("Hai gia' effettuato una richiesta identica, attendi il completamento.")))), "POST", "u", null);
+        assertEquals("Hai gia' effettuato una richiesta identica, attendi il completamento.", duplicate.getMessage());
+    }
 }

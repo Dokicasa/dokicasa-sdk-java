@@ -2,6 +2,34 @@
 
 Le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## 0.2.0 — 01/12/2026
+
+Ricerche e risposte tipizzate. Tutto quello che c'era prima funziona come prima.
+
+- **Una classe con builder per ogni tipo di ricerca** in `it.dokicasa.sdk.scanner.request`
+  (`VisuraCatasto`, `ListAddresses`, `TaxData`, `IntestatariCatasto`... 18 in tutto), enum per i
+  valori ammessi in `it.dokicasa.sdk.scanner.enums` (`TipoVisura`, `CatastoType`, `TipoNota`,
+  `FormatoMappa`...), `toBuilder()` per variare una richiesta, `fromParams()` dalle mappe di prima.
+  Parametri comuni: `webhook()`, `callback()`, `forceRefresh()`, `extra()`.
+- **Validazione in `build()`, prima della chiamata**: obbligatori, formati catastali, date,
+  lunghezze, valori ammessi e combinazioni vietate (mappa A4 con foglio intero, subalterno 0 sui
+  PDF) lanciano `InvalidRequestException` con `errors()` per campo. Niente addebiti.
+- **Modelli delle risposte** in `it.dokicasa.sdk.scanner.model`: `ScannerRequest` (`isSuccessful()`,
+  `pdfUrl()`, `owners()`, `people()`, `companies()`, `addresses()`, `needsSelection()`, `choices()`,
+  `sections()`...), `Unit`, `Owner`, `Person`, `Company`, `ScanCreated`. Immutabili e tolleranti;
+  date `OffsetDateTime`, importi `BigDecimal` anche da `"1.239,50"`; `raw()` e `get("a.b")`.
+- `ScannerResource`: `run(ScanRequest)` e `create(ScanRequest)` restituiscono i modelli; nuovi
+  `find(id)`, `waitFor(ScanCreated)`, `units(...)` (legge le unita' da dove stanno) e
+  `downloadDocument(ScannerRequest, ...)`.
+- I messaggi dei 422 dicono il motivo (`foglio: ...`, "Hai già effettuato una richiesta identica").
+- Correzione: lo stato `ERROR` della ricerca dei proprietari (`with_owners`) non era finale e
+  l'attesa andava avanti fino al timeout. Aggiunti `OwnersLookupStatus.ERROR` e `OwnersLookup.ERROR`.
+- Classi generate dalla specifica unica del Market Scanner (`spec/scanner.json`, condivisa con gli
+  altri SDK) con `tools/generate.sh`; riferimento completo in `docs/ricerche.md`.
+- Esempi `VisuraCatastale`, `ImmobiliDaCodiceFiscale`, `RicercaInPiuPassi` col nuovo stile (il
+  vecchio `RicercaInPiuPassi` leggeva `rows_immobili`, campo che l'API non restituisce).
+- User-Agent `dokicasa-java/0.2.0`. 225 test.
+
 ## 0.1.0 - 01/12/2026
 
 Prima versione: porting Java dell'SDK PHP `dokicasa/dokicasa-php` 0.2.0, senza tempo reale.

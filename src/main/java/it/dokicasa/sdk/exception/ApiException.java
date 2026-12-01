@@ -48,6 +48,41 @@ public class ApiException extends DokicasaException {
      *
      * @param retryAfterSeconds valore di Retry-After gia' letto, o null
      */
+    /**
+     * I messaggi per campo di un 422 in una riga: "foglio: formato non valido; comune: obbligatorio".
+     * La richiesta doppia ha solo il suo messaggio.
+     */
+    private static String fieldMessages(JsonNode body) {
+        if (body == null || !body.isObject()) {
+            return "";
+        }
+        JsonNode map = body.has("errors") ? body.get("errors") : body.get("data");
+        if (map == null || !map.isObject()) {
+            return "";
+        }
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        for (java.util.Map.Entry<String, JsonNode> field : map.properties()) {
+            java.util.List<String> texts = new java.util.ArrayList<>();
+            if (field.getValue().isArray()) {
+                field.getValue().forEach(v -> {
+                    if (v.isTextual()) {
+                        texts.add(v.asText());
+                    }
+                });
+            } else if (field.getValue().isTextual()) {
+                texts.add(field.getValue().asText());
+            }
+            if (texts.isEmpty()) {
+                continue;
+            }
+            if (field.getKey().equals("duplicate")) {
+                return String.join(" ", texts);
+            }
+            parts.add(field.getKey() + ": " + String.join(" ", texts));
+        }
+        return String.join("; ", parts);
+    }
+
     public static ApiException fromResponse(int status, JsonNode body, String method, String url, Integer retryAfterSeconds) {
         JsonNode errorNode = body != null && body.isObject() ? body.get("error") : null;
         String error = errorNode != null && errorNode.isTextual() && !errorNode.asText().isEmpty() ? errorNode.asText() : null;
@@ -59,6 +94,9 @@ public class ApiException extends DokicasaException {
             message = messageNode.asText();
         } else if (error != null) {
             message = error;
+        } else if (!fieldMessages(body).isEmpty()) {
+            // 422 della validazione: {"data": {"foglio": ["..."]}} -> "foglio: ..."
+            message = fieldMessages(body);
         } else if (body != null && body.isTextual() && !body.asText().isEmpty()) {
             message = truncate(body.asText(), 300);
         } else {

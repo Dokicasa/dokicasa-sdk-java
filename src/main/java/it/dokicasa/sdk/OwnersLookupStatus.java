@@ -9,7 +9,7 @@ import java.util.Set;
 
 /**
  * Stati della ricerca dei proprietari ({@code owners_lookup}) chiesta con {@code with_owners}.
- * PENDING e RUNNING sono transitori; DONE, TOO_MANY_UNITS, INSUFFICIENT_FUNDS e NO_UNITS finali.
+ * PENDING e RUNNING sono transitori; DONE, TOO_MANY_UNITS, INSUFFICIENT_FUNDS, NO_UNITS ed ERROR finali.
  */
 public enum OwnersLookupStatus implements ApiValue {
     PENDING("PENDING"),
@@ -17,10 +17,11 @@ public enum OwnersLookupStatus implements ApiValue {
     DONE("DONE"),
     TOO_MANY_UNITS("TOO_MANY_UNITS"),
     INSUFFICIENT_FUNDS("INSUFFICIENT_FUNDS"),
-    NO_UNITS("NO_UNITS");
+    NO_UNITS("NO_UNITS"),
+    ERROR("ERROR");
 
     /** Stati finali. */
-    public static final Set<String> FINAL_STATUSES = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("DONE", "TOO_MANY_UNITS", "INSUFFICIENT_FUNDS", "NO_UNITS")));
+    public static final Set<String> FINAL_STATUSES = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList("DONE", "TOO_MANY_UNITS", "INSUFFICIENT_FUNDS", "NO_UNITS", "ERROR")));
 
     private final String value;
 

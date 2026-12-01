@@ -4,11 +4,11 @@
   <img alt="HTTP" src="https://img.shields.io/badge/HTTP-java.net.http-00C9B7">
   <img alt="dipendenze" src="https://img.shields.io/badge/dipendenze-solo%20Jackson-00C9B7">
   <img alt="licenza" src="https://img.shields.io/badge/licenza-MIT-00C9B7">
-  <img alt="test" src="https://img.shields.io/badge/test-168%20passati-2EA44F">
+  <img alt="test" src="https://img.shields.io/badge/test-225%20passati-2EA44F">
   <a href="https://docs.dokicasa.it/market-scanner"><img alt="docs" src="https://img.shields.io/badge/docs-docs.dokicasa.it-0B3B5C"></a>
 </p>
 
-**[API Market Scanner](https://docs.dokicasa.it/market-scanner)** · **[Sandbox e token di prova](https://docs.dokicasa.it/market-scanner#test)** · **[Esempi](examples/)** · **[Changelog](CHANGELOG.md)**
+**[Javadoc](https://docs.dokicasa.it/sdk/java/0.2.0/index.html)** · **[Tutti i tipi di ricerca](docs/ricerche.md)** · **[API Market Scanner](https://docs.dokicasa.it/market-scanner)** · **[Sandbox e token di prova](https://docs.dokicasa.it/market-scanner#test)** · **[Esempi](examples/)** · **[Changelog](CHANGELOG.md)**
 
 # dokicasa-sdk-java
 
@@ -17,13 +17,18 @@ visure, ispezioni ipotecarie, censimenti di zona e monitoraggi. Lancia la ricerc
 l'avanzamento con un polling che rallenta da solo e restituisce il risultato. Ritentativi,
 `Retry-After`, timeout, annullamento, errori tipizzati e verifica dei webhook sono già gestiti.
 
+**Tutto tipizzato.** Ogni tipo di ricerca ha la sua classe con un builder (`VisuraCatasto`,
+`ListAddresses`, `TaxData`...) ed enum per i valori ammessi; ogni risposta è un modello con gli
+accessori (`pdfUrl()`, `owners()`, `rendita()`...). L'IDE suggerisce tutto, e un parametro
+sbagliato si scopre in `build()`, **prima** della chiamata, senza spendere.
+
 È il porting dell'SDK PHP [`dokicasa/dokicasa-php`](https://github.com/Dokicasa/dokicasa-sdk-php) e
 dell'SDK JavaScript [`@dokicasa/sdk`](https://docs.dokicasa.it/market-scanner-sdk): stessi metodi,
 stessi nomi, stesse regole su ritentativi ed errori.
 
 | | |
 |---|---|
-| **Coordinate** | `com.github.Dokicasa:dokicasa-sdk-java:v0.1.0` (JitPack) |
+| **Coordinate** | `it.dokicasa:dokicasa-sdk-java:0.2.0` (Maven Central) |
 | **Java** | 11 o successivo |
 | **HTTP** | `java.net.http.HttpClient` del JDK, nessuna libreria esterna |
 | **Dipendenze** | solo `com.fasterxml.jackson.core:jackson-databind` |
@@ -45,7 +50,7 @@ l'unica dipendenza è Jackson.
 <dependency>
     <groupId>it.dokicasa</groupId>
     <artifactId>dokicasa-sdk-java</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
 </dependency>
 ```
 
@@ -53,7 +58,7 @@ l'unica dipendenza è Jackson.
 
 ```groovy
 dependencies {
-    implementation 'it.dokicasa:dokicasa-sdk-java:0.1.0'
+    implementation 'it.dokicasa:dokicasa-sdk-java:0.2.0'
 }
 ```
 
@@ -61,19 +66,22 @@ dependencies {
 
 ```kotlin
 dependencies {
-    implementation("it.dokicasa:dokicasa-sdk-java:0.1.0")
+    implementation("it.dokicasa:dokicasa-sdk-java:0.2.0")
 }
 ```
 
 In alternativa lo stesso pacchetto si prende da [JitPack](https://jitpack.io/#Dokicasa/dokicasa-sdk-java),
 che lo compila dal repository GitHub: repository `https://jitpack.io` e dipendenza
-`com.github.Dokicasa:dokicasa-sdk-java:v0.1.0`.
+`com.github.Dokicasa:dokicasa-sdk-java:v0.2.0`.
 
 ## Avvio rapido
 
 ```java
-import com.fasterxml.jackson.databind.JsonNode;
-import it.dokicasa.sdk.*;
+import it.dokicasa.sdk.DokicasaClient;
+import it.dokicasa.sdk.Environment;
+import it.dokicasa.sdk.scanner.enums.TipoVisura;
+import it.dokicasa.sdk.scanner.model.ScannerRequest;
+import it.dokicasa.sdk.scanner.request.VisuraCatasto;
 import java.nio.file.Path;
 
 DokicasaClient dk = DokicasaClient.builder()
@@ -81,23 +89,36 @@ DokicasaClient dk = DokicasaClient.builder()
         .environment(Environment.SANDBOX)            // PRODUCTION quando sei pronto
         .build();
 
-JsonNode visura = dk.scanner().run(ScanType.VISURA_CATASTO,
-        Params.of("comune", "Roma", "provincia", "RM", "foglio", "123", "particella", "45", "tipo_visura", "ANALITICA"),
-        ScanOptions.builder().onProgress(p -> System.out.printf("%s %.0f%%%n", p.status(), p.percentage())).build());
+ScannerRequest visura = dk.scanner().run(VisuraCatasto.builder()
+        .comune("Roma")
+        .provincia("RM")
+        .foglio("123")
+        .particella("45")
+        .tipoVisura(TipoVisura.ANALITICA)
+        .build());
 
-DownloadedFile file = dk.scanner().downloadDocument(visura, Path.of("visura.pdf"));   // scritto a blocchi
+if (visura.isSuccessful()) {
+    dk.scanner().downloadDocument(visura, Path.of("visura.pdf"));   // scritto a blocchi
+}
 ```
 
-`run` lancia la ricerca e aspetta che finisca. Per lanciarla e aspettarla in due momenti diversi
-(es. lancio nella richiesta web, attesa in un job) usa `create` e poi `waitFor(id)`.
+`run` lancia la ricerca, aspetta che finisca e restituisce un modello `ScannerRequest`. Per lanciarla
+e aspettarla in due momenti diversi (es. lancio nella richiesta web, attesa in un job) usa `create`
+e poi `waitFor`:
+
+```java
+ScanCreated created = dk.scanner().create(richiesta);      // created.id()
+// ... piu' tardi, anche in un altro processo
+ScannerRequest visura = dk.scanner().waitFor(created, ScanOptions.builder()
+        .onProgress(p -> System.out.printf("%s %.0f%%%n", p.status(), p.percentage()))
+        .build());
+```
 
 > **In produzione le ricerche costano.** Ogni `run` / `create` in produzione è una ricerca vera e
 > consuma credito. L'SDK **non rilancia mai da solo una ricerca**: ritenta solo le letture.
 
-Le risposte sono `JsonNode` di Jackson, con le stesse chiavi del JSON dell'API (vedi il
-[formato dei risultati](https://docs.dokicasa.it/market-scanner#risultati)): `visura.get("status")`,
-`visura.path("result").path("pdf_path").asText()`. I parametri si passano come `Map<String, ?>`;
-`Params.of(...)` è una mappa ordinata comoda da scrivere, che accetta anche valori `null`.
+Le richieste tipizzate restituiscono modelli con gli accessori; chi preferisce `Params` e `JsonNode`
+può continuare a usarli (vedi [Stile con Params e JsonNode](#stile-con-params-e-jsonnode)).
 
 Il client è immutabile e thread-safe: se ne crea uno e lo si condivide (in Spring, un `@Bean`).
 Non tiene risorse da chiudere.
@@ -140,26 +161,163 @@ quelli fidati, nemmeno seguendo un redirect.
 
 ## Ricerche
 
-I parametri sono quelli dell'API ([elenco dei tipi](https://docs.dokicasa.it/market-scanner#tipi)).
-Il tipo si passa con l'enum `ScanType` o come stringa.
+Ogni tipo di ricerca ha la sua classe in `it.dokicasa.sdk.scanner.request`, con un builder: i
+parametri obbligatori li controlla `build()`. **L'elenco completo, con tutti i parametri e i valori
+ammessi, è in [docs/ricerche.md](docs/ricerche.md)**; ogni metodo è documentato anche nel
+[Javadoc](https://docs.dokicasa.it/sdk/java/0.2.0/index.html).
+
+| Classe | Cosa fa |
+|---|---|
+| `VisuraCatasto` | Visura catastale di un immobile (PDF) |
+| `VisuraTaxData` | Visura per codice fiscale o partita IVA (PDF) |
+| `IntestatariCatasto` | Intestatari di un'unità immobiliare |
+| `Catasto` | Unità immobiliari di una particella |
+| `ListAddresses` | Ricerca per indirizzo (vie, poi unità della via) |
+| `TaxData` | Immobili di un codice fiscale o partita IVA |
+| `ImmobiliByName` | Immobili di una persona da nome e cognome |
+| `SearchFiscalCode` / `SearchCompany` | Trova una persona o un'azienda |
+| `IspezioneCatasto` / `IspezioneTaxData` | Ispezione ipotecaria (PDF) |
+| `NotaCatasto` / `NotaTaxData` | Nota di trascrizione o iscrizione (PDF) |
+| `MappaCatasto` / `MappaSezioni` / `ElaboratoPlanimetrico` / `ElencoImmobili` | Mappe ed elaborati (PDF) |
+| `BulkListAddresses` | Censimento di zona |
 
 ```java
-dk.scanner().run("catasto", Params.of("comune", "Roma", "foglio", "1", "particella", "2", "search_catasto_type", "F"));
-dk.scanner().run(ScanType.TAX_DATA, Params.of("tax_code", "XXXXXX00X00X000X"));
-dk.scanner().run(ScanType.ISPEZIONE_TAX_DATA, Params.of("tax_code", cf, "provincia", "RM", "comune", "Roma"));
-dk.scanner().run(ScanType.MAPPA_CATASTO, particella.merge(Params.of("tipo_richiesta", "ATTUALITA", "tipo_foglio", "INTERO", "formato", "A3")));
+ScannerRequest intestatari = dk.scanner().run(IntestatariCatasto.builder()
+        .comune("Roma").provincia("RM").foglio("123").particella("45")
+        .searchCatastoType(CatastoType.FABBRICATI)
+        .subalterno("7")
+        .build());
+for (Owner owner : intestatari.owners()) {
+    System.out.println(owner.nomeCognome() + " " + owner.quota());   // MARIO ROSSI 1/2
+}
+
+ScannerRequest immobili = dk.scanner().run(TaxData.builder().taxCode("RSSMRA80A01H501U").build());
+
+MappaCatasto mappa = MappaCatasto.builder()
+        .comune("Roma").provincia("RM").foglio("123").particella("45")
+        .tipoRichiesta(MappaTipoRichiesta.ATTUALITA)
+        .tipoFoglio(TipoFoglio.INTERO)
+        .formato(FormatoMappa.A3)
+        .build();
 ```
 
-**Ricerche in più passi.** Se l'API chiede una scelta (più immobili, sezioni, omonimi), il
-risultato ha `needs_selection`: si rilancia con il valore scelto.
+**Le richieste sono immutabili e thread-safe.** `toBuilder()` parte da una richiesta per variarla:
 
 ```java
-JsonNode r = dk.scanner().run(ScanType.VISURA_CATASTO, dati.merge(Params.of("enable_multi_step", true)));
-if (r.path("result").path("needs_selection").asBoolean(false)) {
-    String scelta = r.path("result").path("rows_immobili").path(0).path("value").asText();
-    r = dk.scanner().run(ScanType.VISURA_CATASTO, dati.merge(Params.of("selected_value", scelta)));
+VisuraCatasto base = VisuraCatasto.builder().comune("Roma").provincia("RM").foglio("123").particella("45")
+        .tipoVisura(TipoVisura.ANALITICA).build();
+VisuraCatasto sub7 = base.toBuilder().subalterno("7").webhook("https://tuosito.it/webhook/dokicasa").build();
+```
+
+Tutti i builder hanno anche `webhook()`, `callback()`, `forceRefresh()` ed `extra(nome, valore)` per un
+parametro nuovo dell'API che l'SDK non conosce ancora. Gli enum si passano anche come stringa
+(`.tipoVisura("analitica")`).
+
+**Gli errori si scoprono prima di spendere.** Obbligatori mancanti, formati sbagliati (foglio,
+particella, subalterno, date), valori non ammessi e combinazioni vietate (es. mappa A4 con il foglio
+intero) lanciano `InvalidRequestException` in `build()`: nessuna richiesta parte.
+
+```java
+try {
+    VisuraCatasto.builder().comune("Roma").provincia("RM").foglio("12345").particella("45")
+            .tipoVisura(TipoVisura.ANALITICA).build();
+} catch (InvalidRequestException e) {
+    e.errors();   // {foglio=Foglio: da 1 a 4 caratteri, lettere o cifre}
 }
 ```
+
+### Le risposte
+
+`run()`, `waitFor()` e `find(id)` restituiscono uno `ScannerRequest`:
+
+| Metodo | Cosa restituisce |
+|---|---|
+| `id()`, `status()`, `percentage()`, `createdAt()`, `finishedAt()` | i dati della ricerca (`status()` è l'enum `ScannerRequestStatus`, le date `OffsetDateTime`) |
+| `isSuccessful()`, `isFailed()`, `isFinal()`, `isNegative()` | lo stato in una riga (`isNegative()`: nessuna formalità trovata) |
+| `pdf()`, `pdfUrl()` | il documento delle ricerche PDF |
+| `owners()` | gli intestatari (`IntestatariCatasto`) |
+| `people()` / `companies()` | persone e aziende trovate (`SearchFiscalCode`, `SearchCompany`) |
+| `addresses()` | le vie del passo 1 di `ListAddresses` |
+| `needsSelection()`, `choices()` | la scelta richiesta nelle ricerche in più passi |
+| `sections()` | le sezioni del comune (`MappaSezioni`) |
+| `ownersLookup()` | l'avanzamento dei proprietari (`with_owners`) |
+| `raw()`, `get("campo.annidato")` | il `JsonNode` dell'API così com'è, anche i campi che l'SDK non conosce |
+
+I modelli sono immutabili e tolleranti: un campo mancante o scritto in modo inatteso dà `null`, mai
+un'eccezione. Gli importi sono `BigDecimal`, anche quando l'API li scrive all'italiana (`"1.239,50"`).
+
+### Le unità immobiliari
+
+Le ricerche che trovano unità (`Catasto`, `ListAddresses`, `TaxData`, `ImmobiliByName`, censimenti) si
+leggono tutte con `units()`: l'SDK le prende dal risultato o pagina per pagina da `/results`, a
+seconda di dove le mette l'API.
+
+```java
+ScannerRequest ricerca = dk.scanner().run(Catasto.builder().comune("Roma").foglio("123").particella("45")
+        .searchCatastoType(CatastoType.FABBRICATI).build());
+
+for (Unit unit : dk.scanner().units(ricerca)) {
+    System.out.println(unit.cadastralReference() + " " + unit.categoria() + " " + unit.rendita());
+    // Fg. 123 Part. 45 Sub. 7 A/2 1239.50
+    if (unit.isSuppressed()) {
+        continue;
+    }
+    for (UnitOwner owner : unit.owners()) {   // con .withOwners(true)
+        System.out.println("  " + owner.nomeCognome() + " " + owner.quota());
+    }
+}
+```
+
+### Ricerche in più passi
+
+Alcune ricerche propongono prima delle scelte: si guarda il risultato e si rilancia la stessa
+richiesta con il valore scelto.
+
+```java
+// Ricerca per indirizzo: passo 1 le vie, passo 2 le unita' della via scelta
+ListAddresses cerca = ListAddresses.builder().indirizzo("Via del Corso").comune("Roma").provincia("RM").build();
+Map<String, String> vie = dk.scanner().run(cerca).addresses();   // {53766##VIA DEL CORSO=VIA DEL CORSO, ...}
+ScannerRequest via = dk.scanner().run(cerca.toBuilder()
+        .addressValue(vie.keySet().iterator().next())
+        .numeroCivico("10")
+        .build());
+
+// Immobili da nome e cognome: passo 1 gli omonimi
+ImmobiliByName persona = ImmobiliByName.builder().firstName("Mario").lastName("Rossi").build();
+ScannerRequest passo1 = dk.scanner().run(persona);
+if (passo1.needsSelection()) {
+    Person scelta = passo1.choices().get(0);                     // codiceFiscale(), dataNascita(), ...
+    ScannerRequest passo2 = dk.scanner().run(persona.toBuilder().selectedValue(scelta.value()).build());
+}
+```
+
+`value()` va rimandato identico, così com'è: l'SDK non lo tocca.
+
+### Stile con Params e JsonNode
+
+Lo stile della versione 0.1 funziona come prima: tipo, `Params` e risposta `JsonNode`.
+
+```java
+JsonNode visura = dk.scanner().run(ScanType.VISURA_CATASTO, Params.of("comune", "Roma", "provincia", "RM",
+        "foglio", "123", "particella", "45", "tipo_visura", "ANALITICA"));
+visura.path("result").path("pdf_path").asText();
+```
+
+Per passare al nuovo stile un pezzo alla volta:
+
+| Prima | Adesso |
+|---|---|
+| `run(ScanType.VISURA_CATASTO, Params.of(...))` | `run(VisuraCatasto.builder()...build())` oppure `run(VisuraCatasto.fromParams(Params.of(...)))` |
+| `"SUCCESS".equals(r.get("status").asText())` | `r.isSuccessful()` |
+| `r.path("result").path("pdf_path").asText()` | `r.pdfUrl()` |
+| `r.path("result").path("intestatari")` | `r.owners()` |
+| `iterateResults(id)` | `units(ricerca)` |
+| `get(id)` | `find(id)` |
+| `waitFor(id)` | `waitFor(created)` con lo `ScanCreated` di `create()` |
+| un modello, ma serve il `JsonNode` | `r.raw()` |
+
+`fromParams()` accetta le stesse mappe di prima e le controlla: è il modo più rapido per portare
+un'integrazione esistente sul nuovo stile.
 
 **Risultati, documenti, export.**
 
@@ -290,6 +448,7 @@ il codice applicativo (es. `AMOUNT_NOT_ENOUGH`) è in `getErrorCode()`. Gli erro
 
 | Eccezione | Quando | Extra |
 |---|---|---|
+| `InvalidRequestException` | parametri non validi, in `build()`, **prima** della chiamata (niente addebiti) | `errors()`, `scanType()` |
 | `InsufficientFundsException` | 400 `AMOUNT_NOT_ENOUGH` | `missingAmount()`, `walletBalance()`, `totalAmount()`, `checkoutLink()` |
 | `CensusInProgressException` | 400 `PENDING_CENSIMENTO` | |
 | `PartnerPricingRequiredException` | 403 `PARTNER_PRICING_REQUIRED` | `scannerType()` |
@@ -309,7 +468,9 @@ il codice applicativo (es. `AMOUNT_NOT_ENOUGH`) è in `getErrorCode()`. Gli erro
 
 ```java
 try {
-    dk.scanner().run(ScanType.VISURA_CATASTO, dati);
+    dk.scanner().run(VisuraCatasto.builder()...build());
+} catch (InvalidRequestException e) {
+    return e.errors().toString();                 // {foglio=...}, nessuna chiamata partita
 } catch (InsufficientFundsException e) {
     return "Credito insufficiente: ricarica qui " + e.checkoutLink();
 } catch (ValidationException e) {
@@ -428,14 +589,14 @@ In [`examples/`](examples) ci sono programmi Java a file singolo (sandbox di def
 ```bash
 ./mvnw -q package -DskipTests
 ./mvnw -q dependency:build-classpath -Dmdep.outputFile=target/cp.txt -Dmdep.includeScope=runtime
-DOKICASA_API_KEY=... java -cp "target/dokicasa-sdk-java-0.1.0.jar:$(cat target/cp.txt)" examples/VisuraCatastale.java
+DOKICASA_API_KEY=... java -cp "target/dokicasa-sdk-java-0.2.0.jar:$(cat target/cp.txt)" examples/VisuraCatastale.java
 ```
 
 | | |
 |---|---|
-| `VisuraCatastale.java` | visura, avanzamento, download su file |
-| `ImmobiliDaCodiceFiscale.java` | immobili da codice fiscale, intestatari |
-| `RicercaInPiuPassi.java` | `needs_selection` e `selected_value` |
+| `VisuraCatastale.java` | visura con `VisuraCatasto`, avanzamento, esito negativo, download su file |
+| `ImmobiliDaCodiceFiscale.java` | `TaxData` e `units()`, intestatari con `owners()` |
+| `RicercaInPiuPassi.java` | vie e unità con `ListAddresses`, omonimi con `ImmobiliByName`, troppi risultati |
 | `CensimentoDiZona.java` | censimento completo, risultati pagina per pagina |
 | `Monitoraggi.java` | monitoraggio da dati catastali, nota, elenco, rimozione |
 | `GestioneErrori.java` | ogni eccezione con il messaggio da mostrare |
@@ -453,6 +614,19 @@ DOKICASA_E2E_API_KEY=... ./mvnw -B test -Dtest=SandboxE2eTest   # facoltativo, s
 ```
 
 Serve un JDK 11 o successivo (il bytecode è Java 11); Maven arriva da solo con il Maven Wrapper.
+
+**Classi generate.** Enum, richieste e accessori dei modelli in `it.dokicasa.sdk.scanner` e
+[docs/ricerche.md](docs/ricerche.md) sono generati da `spec/scanner.json`, la specifica del Market
+Scanner condivisa da tutti gli SDK DokiCasa (la stessa è su
+[docs.dokicasa.it/sdk/spec/scanner.json](https://docs.dokicasa.it/sdk/spec/scanner.json)). Non si
+modificano a mano: la logica sta in `AbstractScanRequest`, `AbstractModel`, `ScannerRequest` e `Unit`.
+
+```bash
+tools/generate.sh --pull     # scarica l'ultima specifica e rigenera
+tools/generate.sh            # rigenera dalla specifica locale
+```
+
+`GeneratedCodeTest` fallisce se le classi non corrispondono alla specifica.
 
 ## Licenza
 

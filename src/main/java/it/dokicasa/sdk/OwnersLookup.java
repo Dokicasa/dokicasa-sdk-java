@@ -28,6 +28,7 @@ public final class OwnersLookup {
     public static final String TOO_MANY_UNITS = "TOO_MANY_UNITS";
     public static final String INSUFFICIENT_FUNDS = "INSUFFICIENT_FUNDS";
     public static final String NO_UNITS = "NO_UNITS";
+    public static final String ERROR = "ERROR";
 
     private final String status;
     private final Integer unitsTotal;

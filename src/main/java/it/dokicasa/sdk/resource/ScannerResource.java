@@ -22,6 +22,10 @@ import it.dokicasa.sdk.exception.TimeoutException;
 import it.dokicasa.sdk.http.DokicasaHttp;
 import it.dokicasa.sdk.internal.Json;
 import it.dokicasa.sdk.internal.Utils;
+import it.dokicasa.sdk.scanner.model.ScanCreated;
+import it.dokicasa.sdk.scanner.model.ScannerRequest;
+import it.dokicasa.sdk.scanner.model.Unit;
+import it.dokicasa.sdk.scanner.request.ScanRequest;
 
 import java.io.OutputStream;
 import java.nio.file.Path;
@@ -129,6 +133,108 @@ public final class ScannerResource {
 
     public JsonNode run(ScanType type, Map<String, ?> params) {
         return run(type.value(), params, null);
+    }
+
+    // ---------------------------------------------------------------- richieste tipizzate
+
+    /**
+     * Lancia una ricerca tipizzata senza aspettarla:
+     * {@code dk.scanner().create(VisuraCatasto.builder()...build())}. Una ricerca costa crediti:
+     * non viene mai ritentata in automatico.
+     */
+    public ScanCreated create(ScanRequest request, ScanOptions options) {
+        return ScanCreated.of(create(request.type().value(), request.toParams(), options));
+    }
+
+    public ScanCreated create(ScanRequest request) {
+        return create(request, null);
+    }
+
+    /**
+     * Lancia una ricerca tipizzata e aspetta il risultato:
+     *
+     * <pre>{@code
+     * ScannerRequest visura = dk.scanner().run(VisuraCatasto.builder()
+     *         .comune("Roma").provincia("RM").foglio("123").particella("45")
+     *         .tipoVisura(TipoVisura.ANALITICA)
+     *         .build());
+     * if (visura.isSuccessful()) {
+     *     dk.scanner().downloadDocument(visura, Path.of("visura.pdf"));
+     * }
+     * }</pre>
+     */
+    public ScannerRequest run(ScanRequest request, ScanOptions options) {
+        return ScannerRequest.of(run(request.type().value(), request.toParams(), options));
+    }
+
+    public ScannerRequest run(ScanRequest request) {
+        return run(request, null);
+    }
+
+    /** Una ricerca, come modello con gli accessori. */
+    public ScannerRequest find(long id, RequestOptions options) {
+        return ScannerRequest.of(get(id, options));
+    }
+
+    public ScannerRequest find(long id) {
+        return find(id, null);
+    }
+
+    /** Aspetta la fine di una ricerca lanciata con {@link #create(ScanRequest)} e la restituisce come modello. */
+    public ScannerRequest waitFor(ScanCreated created, ScanOptions options) {
+        Long id = created.id();
+        if (id == null) {
+            throw new DokicasaException("Risposta senza scanner_request_id: impossibile seguire la ricerca", "UNEXPECTED_RESPONSE");
+        }
+        return ScannerRequest.of(waitFor(id, options));
+    }
+
+    public ScannerRequest waitFor(ScanCreated created) {
+        return waitFor(created, null);
+    }
+
+    /**
+     * Tutte le unita' immobiliari trovate da una ricerca (catasto, list-addresses, tax-data,
+     * immobili-by-name, censimenti), con i proprietari se cercati:
+     *
+     * <pre>{@code
+     * for (Unit unit : dk.scanner().units(ricerca)) {
+     *     System.out.println(unit.cadastralReference() + " " + unit.categoria() + " " + unit.rendita());
+     * }
+     * }</pre>
+     *
+     * <p>Le legge da dove stanno: dentro il risultato (sandbox, ricerche per codice fiscale) o
+     * pagina per pagina da /results (produzione), senza che chi integra debba saperlo.
+     */
+    public Iterable<Unit> units(ScannerRequest request, Map<String, ?> query, RequestOptions options) {
+        List<Unit> inline = request.inlineUnits();
+        if (!inline.isEmpty() || request.id() == null) {
+            return inline;
+        }
+        Iterable<JsonNode> rows = iterateResults(request.id(), query, options);
+        return () -> {
+            Iterator<JsonNode> it = rows.iterator();
+            return new Iterator<Unit>() {
+                @Override
+                public boolean hasNext() {
+                    return it.hasNext();
+                }
+
+                @Override
+                public Unit next() {
+                    return Unit.of(it.next());
+                }
+            };
+        };
+    }
+
+    public Iterable<Unit> units(ScannerRequest request) {
+        return units(request, null, null);
+    }
+
+    /** Come {@link #units(ScannerRequest)}, partendo dall'id. */
+    public Iterable<Unit> units(long id) {
+        return units(find(id), null, null);
     }
 
     // ---------------------------------------------------------------- letture
@@ -317,6 +423,20 @@ public final class ScannerResource {
 
     public DownloadedFile downloadDocument(JsonNode request, Path to) {
         return downloadDocument(request, to, null);
+    }
+
+    /** Scarica il PDF di una ricerca tipizzata su un file o in una cartella esistente. */
+    public DownloadedFile downloadDocument(ScannerRequest request, Path to, RequestOptions options) {
+        return downloadDocument(request.raw(), to, options);
+    }
+
+    public DownloadedFile downloadDocument(ScannerRequest request, Path to) {
+        return downloadDocument(request.raw(), to, null);
+    }
+
+    /** Scarica il PDF di una ricerca tipizzata su un OutputStream (che resta aperto). */
+    public DownloadedFile downloadDocument(ScannerRequest request, OutputStream to) {
+        return downloadDocument(request.raw(), to, null);
     }
 
     /** Come sopra, da un path o URL del documento. */
