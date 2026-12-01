@@ -33,9 +33,9 @@ public final class UnitOwner extends AbstractModel {
         return str("denominazione");
     }
 
-    /** nome cognome */
+    /** Nome e cognome o ragione sociale (in /results arriva come denominazione) */
     public String nomeCognome() {
-        return str("nome_cognome");
+        return str("nome_cognome", "denominazione");
     }
 
     /** codice fiscale */

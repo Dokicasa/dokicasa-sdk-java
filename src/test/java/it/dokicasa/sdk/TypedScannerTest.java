@@ -89,7 +89,7 @@ class TypedScannerTest extends TestBase {
 
         assertEquals(2, units.size());
         assertEquals("200.00", units.get(1).rendita().toPlainString());
-        assertEquals(1, http.byMethod("GET").size(), "niente chiamate a /results");
+        assertEquals(2, http.byMethod("GET").size(), "/results vuoto: si usano le unita' del risultato");
     }
 
     @Test
@@ -119,5 +119,21 @@ class TypedScannerTest extends TestBase {
 
         assertEquals("%PDF-1.4 prova", out.toString(StandardCharsets.UTF_8));
         assertEquals("/api/visure/x", http.last().path);
+    }
+
+    @Test
+    void unitsPreferisceResultsCheHaIProprietari() {
+        FakeTransport http = fake(req -> req.path.endsWith("/results")
+                ? json(200, map("current_page", 1, "last_page", 1, "data", List.of(map("subalterno", "1", "immobile", map("soggetti",
+                        List.of(map("denominazione", "MARIO ROSSI", "nome", "MARIO", "pivot", map("quota", "1/1"))))))))
+                : json(200, map()));
+        ScannerRequest request = ScannerRequest.of(node(map("id", 8, "status", "SUCCESS", "result", map("immobili", List.of(map("subalterno", "1"))))));
+
+        List<Unit> units = new ArrayList<>();
+        client(http).scanner().units(request).forEach(units::add);
+
+        assertEquals(1, units.size());
+        assertEquals("1/1", units.get(0).owners().get(0).quota(), "i proprietari arrivano da /results");
+        assertEquals("MARIO ROSSI", units.get(0).owners().get(0).nomeCognome());
     }
 }

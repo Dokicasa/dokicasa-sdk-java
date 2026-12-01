@@ -4,11 +4,11 @@
   <img alt="HTTP" src="https://img.shields.io/badge/HTTP-java.net.http-00C9B7">
   <img alt="dipendenze" src="https://img.shields.io/badge/dipendenze-solo%20Jackson-00C9B7">
   <img alt="licenza" src="https://img.shields.io/badge/licenza-MIT-00C9B7">
-  <img alt="test" src="https://img.shields.io/badge/test-226%20passati-2EA44F">
+  <img alt="test" src="https://img.shields.io/badge/test-227%20passati-2EA44F">
   <a href="https://docs.dokicasa.it/market-scanner"><img alt="docs" src="https://img.shields.io/badge/docs-docs.dokicasa.it-0B3B5C"></a>
 </p>
 
-**[Javadoc](https://docs.dokicasa.it/sdk/java/0.2.1/index.html)** · **[Tutti i tipi di ricerca](docs/ricerche.md)** · **[API Market Scanner](https://docs.dokicasa.it/market-scanner)** · **[Sandbox e token di prova](https://docs.dokicasa.it/market-scanner#test)** · **[Esempi](examples/)** · **[Changelog](CHANGELOG.md)**
+**[Javadoc](https://docs.dokicasa.it/sdk/java/0.2.2/index.html)** · **[Tutti i tipi di ricerca](docs/ricerche.md)** · **[API Market Scanner](https://docs.dokicasa.it/market-scanner)** · **[Sandbox e token di prova](https://docs.dokicasa.it/market-scanner#test)** · **[Esempi](examples/)** · **[Changelog](CHANGELOG.md)**
 
 # dokicasa-sdk-java
 
@@ -28,7 +28,7 @@ stessi nomi, stesse regole su ritentativi ed errori.
 
 | | |
 |---|---|
-| **Coordinate** | `it.dokicasa:dokicasa-sdk-java:0.2.1` (Maven Central) |
+| **Coordinate** | `it.dokicasa:dokicasa-sdk-java:0.2.2` (Maven Central) |
 | **Java** | 11 o successivo |
 | **HTTP** | `java.net.http.HttpClient` del JDK, nessuna libreria esterna |
 | **Dipendenze** | solo `com.fasterxml.jackson.core:jackson-databind` |
@@ -50,7 +50,7 @@ l'unica dipendenza è Jackson.
 <dependency>
     <groupId>it.dokicasa</groupId>
     <artifactId>dokicasa-sdk-java</artifactId>
-    <version>0.2.1</version>
+    <version>0.2.2</version>
 </dependency>
 ```
 
@@ -58,7 +58,7 @@ l'unica dipendenza è Jackson.
 
 ```groovy
 dependencies {
-    implementation 'it.dokicasa:dokicasa-sdk-java:0.2.1'
+    implementation 'it.dokicasa:dokicasa-sdk-java:0.2.2'
 }
 ```
 
@@ -66,13 +66,13 @@ dependencies {
 
 ```kotlin
 dependencies {
-    implementation("it.dokicasa:dokicasa-sdk-java:0.2.1")
+    implementation("it.dokicasa:dokicasa-sdk-java:0.2.2")
 }
 ```
 
 In alternativa lo stesso pacchetto si prende da [JitPack](https://jitpack.io/#Dokicasa/dokicasa-sdk-java),
 che lo compila dal repository GitHub: repository `https://jitpack.io` e dipendenza
-`com.github.Dokicasa:dokicasa-sdk-java:v0.2.1`.
+`com.github.Dokicasa:dokicasa-sdk-java:v0.2.2`.
 
 ## Avvio rapido
 
@@ -164,7 +164,7 @@ quelli fidati, nemmeno seguendo un redirect.
 Ogni tipo di ricerca ha la sua classe in `it.dokicasa.sdk.scanner.request`, con un builder: i
 parametri obbligatori li controlla `build()`. **L'elenco completo, con tutti i parametri e i valori
 ammessi, è in [docs/ricerche.md](docs/ricerche.md)**; ogni metodo è documentato anche nel
-[Javadoc](https://docs.dokicasa.it/sdk/java/0.2.1/index.html).
+[Javadoc](https://docs.dokicasa.it/sdk/java/0.2.2/index.html).
 
 | Classe | Cosa fa |
 |---|---|
@@ -596,7 +596,7 @@ In [`examples/`](examples) ci sono programmi Java a file singolo (sandbox di def
 ```bash
 ./mvnw -q package -DskipTests
 ./mvnw -q dependency:build-classpath -Dmdep.outputFile=target/cp.txt -Dmdep.includeScope=runtime
-DOKICASA_API_KEY=... java -cp "target/dokicasa-sdk-java-0.2.1.jar:$(cat target/cp.txt)" examples/VisuraCatastale.java
+DOKICASA_API_KEY=... java -cp "target/dokicasa-sdk-java-0.2.2.jar:$(cat target/cp.txt)" examples/VisuraCatastale.java
 ```
 
 | | |

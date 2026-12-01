@@ -203,17 +203,21 @@ public final class ScannerResource {
      * }
      * }</pre>
      *
-     * <p>Le legge da dove stanno: dentro il risultato (sandbox, ricerche per codice fiscale) o
-     * pagina per pagina da /results (produzione), senza che chi integra debba saperlo.
+     * <p>Le legge pagina per pagina da /results, con i proprietari se cercati (with_owners); se
+     * /results e' vuoto usa quelle dentro il risultato. Chi integra non deve saperlo.
      */
     public Iterable<Unit> units(ScannerRequest request, Map<String, ?> query, RequestOptions options) {
-        List<Unit> inline = request.inlineUnits();
-        if (!inline.isEmpty() || request.id() == null) {
-            return inline;
+        // /results e' la fonte completa (con with_owners i proprietari stanno solo li', in
+        // immobile.soggetti); le unita' nel risultato servono solo se /results e' vuoto.
+        if (request.id() == null) {
+            return request.inlineUnits();
         }
         Iterable<JsonNode> rows = iterateResults(request.id(), query, options);
         return () -> {
             Iterator<JsonNode> it = rows.iterator();
+            if (!it.hasNext()) {
+                return request.inlineUnits().iterator();
+            }
             return new Iterator<Unit>() {
                 @Override
                 public boolean hasNext() {

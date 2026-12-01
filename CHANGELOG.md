@@ -2,6 +2,14 @@
 
 Le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## 0.2.2 — 01/12/2026
+
+- `units()` legge prima `/results` e usa le unità dentro il risultato solo se `/results` è vuoto. Prima,
+  se il risultato conteneva anche le unità (in sandbox), con `with_owners` restituiva le unità senza
+  proprietari, che stanno solo in `/results`.
+- `UnitOwner.nomeCognome()` legge anche `denominazione`: in `/results` i proprietari non hanno
+  `nome_cognome`, e prima tornava null.
+
 ## 0.2.1 — 01/12/2026
 
 - `ScannerRequest.parcelChoices()`: le scelte di visure, ispezioni e note in più passi
