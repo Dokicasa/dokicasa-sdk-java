@@ -177,7 +177,8 @@
                         <configuration>
                             <publishingServerId>central</publishingServerId>
                             <autoPublish>true</autoPublish>
-                            <waitUntil>published</waitUntil>
+                            <!-- non aspettare la pubblicazione: il plugin 0.7.0 non legge la risposta di stato del portale (campo warnings) e chiude con errore anche se va tutto bene; lo stato si vede su central.sonatype.com/publishing/deployments -->
+                            <waitUntil>uploaded</waitUntil>
                         </configuration>
                     </plugin>
                 </plugins>
