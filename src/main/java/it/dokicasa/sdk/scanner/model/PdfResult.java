@@ -2,6 +2,7 @@
 package it.dokicasa.sdk.scanner.model;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.util.List;
 
 /**
  * Risultato dei documenti PDF (visure, ispezioni, note, mappe, elaborati).
@@ -41,5 +42,15 @@ public final class PdfResult extends AbstractModel {
     /** needs selection */
     public boolean needsSelection() {
         return Boolean.TRUE.equals(bool("needs_selection"));
+    }
+
+    /** Visure e ispezioni in piu' passi: gli immobili fra cui scegliere (value -&gt; selected_value) */
+    public List<Choice> rowsImmobili() {
+        return listOf(Choice::of, "rows_immobili");
+    }
+
+    /** Note in piu' passi: le note telematiche fra cui scegliere (value -&gt; selected_value) */
+    public List<Choice> rowsTelematiche() {
+        return listOf(Choice::of, "rows_telematiche");
     }
 }

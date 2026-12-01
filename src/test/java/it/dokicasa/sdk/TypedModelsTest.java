@@ -161,4 +161,19 @@ class TypedModelsTest {
         assertTrue(created.reused());
         assertFalse(ScanCreated.of(json()).reused());
     }
+
+    @Test
+    void leSceltediVisureENoteInPiuPassi() {
+        ScannerRequest visura = ScannerRequest.of(json("type", "VISURA-CATASTO", "result", Params.of("needs_selection", true,
+                "rows_immobili", List.of(Params.of("value", "12#F#1#2#3", "label", "Fg. 1 Part. 2 Sub. 3", "subalterno", "3")))));
+        assertTrue(visura.needsSelection());
+        assertEquals("12#F#1#2#3", visura.parcelChoices().get(0).value());
+        assertEquals("Fg. 1 Part. 2 Sub. 3", visura.parcelChoices().get(0).label());
+        assertEquals("3", visura.parcelChoices().get(0).subalterno());
+        assertEquals(List.of(), visura.choices(), "choices() resta per gli omonimi");
+
+        ScannerRequest nota = ScannerRequest.of(json("type", "NOTA-CATASTO", "result", Params.of("needs_selection", true,
+                "rows_telematiche", List.of(Params.of("value", "T1", "label", "Nota 1")))));
+        assertEquals("T1", nota.parcelChoices().get(0).value());
+    }
 }

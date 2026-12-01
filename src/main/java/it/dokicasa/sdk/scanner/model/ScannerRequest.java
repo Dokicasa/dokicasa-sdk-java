@@ -64,7 +64,8 @@ public final class ScannerRequest extends ScannerRequestFields {
     /** Il documento delle ricerche che rendono un PDF (visure, ispezioni, note, mappe, elaborati). */
     public PdfResult pdf() {
         JsonNode result = resultNode();
-        return result.has("pdf_path") || result.has("is_nota_negativa") ? PdfResult.of(result) : null;
+        boolean isPdf = result.has("pdf_path") || result.has("is_nota_negativa") || result.has("rows_immobili") || result.has("rows_telematiche");
+        return isPdf ? PdfResult.of(result) : null;
     }
 
     /** URL del PDF, da scaricare con {@code dk.scanner().downloadDocument(...)}. */
@@ -81,9 +82,22 @@ public final class ScannerRequest extends ScannerRequestFields {
         return resultNode().path("needs_selection").asBoolean(false);
     }
 
-    /** Le persone fra cui scegliere al passo 1 di immobili-by-name. */
+    /** Le persone fra cui scegliere al passo 1 di immobili-by-name. Per visure, ispezioni e note vedi {@link #parcelChoices()}. */
     public List<Person> choices() {
         return UnitsResult.of(resultNode()).omonimi();
+    }
+
+    /**
+     * Le scelte proposte da una visura, un'ispezione o una nota in piu' passi
+     * ({@code enableMultiStep(true)}): gli immobili (rows_immobili) o le note telematiche
+     * (rows_telematiche). Si rilancia la stessa richiesta con {@code selectedValue(scelta.value())}.
+     */
+    public List<Choice> parcelChoices() {
+        PdfResult pdf = pdf();
+        if (pdf == null) {
+            return java.util.Collections.emptyList();
+        }
+        return pdf.rowsImmobili().isEmpty() ? pdf.rowsTelematiche() : pdf.rowsImmobili();
     }
 
     /** Le vie trovate al passo 1 di list-addresses: chiave (address_value) -> via. */

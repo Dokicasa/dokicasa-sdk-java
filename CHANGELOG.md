@@ -2,6 +2,16 @@
 
 Le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## 0.2.1 — 01/12/2026
+
+- `ScannerRequest.parcelChoices()`: le scelte di visure, ispezioni e note in più passi
+  (`rows_immobili`, `rows_telematiche`), come modelli `Choice` (`value()`, `label()`, `foglio()`,
+  `subalterno()`...). `PdfResult` ha `rowsImmobili()` e `rowsTelematiche()`; `pdf()` riconosce
+  anche un risultato con sole scelte.
+- Correzione della 0.2.0: il CHANGELOG diceva che `rows_immobili` non esiste. Esiste: lo restituisce
+  lo spider nelle visure in più passi e l'API lo passa così com'è.
+- 226 test.
+
 ## 0.2.0 — 01/12/2026
 
 Ricerche e risposte tipizzate. Tutto quello che c'era prima funziona come prima.
@@ -26,8 +36,7 @@ Ricerche e risposte tipizzate. Tutto quello che c'era prima funziona come prima.
   l'attesa andava avanti fino al timeout. Aggiunti `OwnersLookupStatus.ERROR` e `OwnersLookup.ERROR`.
 - Classi generate dalla specifica unica del Market Scanner (`spec/scanner.json`, condivisa con gli
   altri SDK) con `tools/generate.sh`; riferimento completo in `docs/ricerche.md`.
-- Esempi `VisuraCatastale`, `ImmobiliDaCodiceFiscale`, `RicercaInPiuPassi` col nuovo stile (il
-  vecchio `RicercaInPiuPassi` leggeva `rows_immobili`, campo che l'API non restituisce).
+- Esempi `VisuraCatastale`, `ImmobiliDaCodiceFiscale`, `RicercaInPiuPassi` col nuovo stile.
 - User-Agent `dokicasa-java/0.2.0`. 225 test.
 
 ## 0.1.0 - 01/12/2026
