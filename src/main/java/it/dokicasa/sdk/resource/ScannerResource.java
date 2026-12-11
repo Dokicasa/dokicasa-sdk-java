@@ -22,6 +22,7 @@ import it.dokicasa.sdk.exception.TimeoutException;
 import it.dokicasa.sdk.http.DokicasaHttp;
 import it.dokicasa.sdk.internal.Json;
 import it.dokicasa.sdk.internal.Utils;
+import it.dokicasa.sdk.scanner.model.Atto;
 import it.dokicasa.sdk.scanner.model.ScanCreated;
 import it.dokicasa.sdk.scanner.model.ScannerRequest;
 import it.dokicasa.sdk.scanner.model.Unit;
@@ -441,6 +442,18 @@ public final class ScannerResource {
     /** Scarica il PDF di una ricerca tipizzata su un OutputStream (che resta aperto). */
     public DownloadedFile downloadDocument(ScannerRequest request, OutputStream to) {
         return downloadDocument(request.raw(), to, null);
+    }
+
+    /**
+     * Scarica la nota di trascrizione di un atto trovato da atto-compravenduto (da
+     * {@code atto.pdfPath()}): utile quando gli atti del mese sono piu' d'uno.
+     */
+    public DownloadedFile downloadDocument(Atto atto, Path to, RequestOptions options) {
+        return downloadDocument(atto == null ? null : atto.pdfPath(), to, options);
+    }
+
+    public DownloadedFile downloadDocument(Atto atto, Path to) {
+        return downloadDocument(atto, to, null);
     }
 
     /** Come sopra, da un path o URL del documento. */

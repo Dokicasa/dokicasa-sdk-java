@@ -15,8 +15,8 @@ import java.util.List;
  */
 public final class SearchCompany extends AbstractScanRequest {
     private static final List<ParamDef> PARAMS = List.of(
-            ParamDef.of("company_name", Kind.STRING, "true", null, null, null, null, 2, 150, null, null),
-            ParamDef.of("provincia", Kind.STRING, "false", null, null, null, null, null, 2, null, null)
+            ParamDef.of("company_name", Kind.STRING, "true", null, null, null, null, 2, 150, null, null, null, null),
+            ParamDef.of("provincia", Kind.STRING, "false", null, null, null, null, null, 2, null, null, null, null)
     );
 
     private SearchCompany(Builder builder) {

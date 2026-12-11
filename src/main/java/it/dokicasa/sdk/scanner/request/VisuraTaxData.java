@@ -20,14 +20,14 @@ import java.util.List;
  */
 public final class VisuraTaxData extends AbstractScanRequest {
     private static final List<ParamDef> PARAMS = List.of(
-            ParamDef.of("provincia", Kind.STRING, "true", null, null, null, null, null, 2, null, null),
-            ParamDef.of("tipo_visura", Kind.ENUM, "true", TipoVisura.class, null, null, null, null, null, null, null),
-            ParamDef.of("tax_code", Kind.STRING, "without:selected_value", null, null, null, null, null, null, null, null),
-            ParamDef.of("selected_value", Kind.STRING, "false", null, null, "^[0-9]+#", "Valore di una riga di search-fiscal-code / search-company (campo value)", null, 255, null, null),
-            ParamDef.of("comune", Kind.STRING, "false", null, null, null, null, null, null, null, null),
-            ParamDef.of("storica", Kind.BOOLEAN, "false", null, null, null, null, null, null, null, null),
-            ParamDef.of("situazione_al", Kind.STRING, "false", null, null, "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "Data AAAA-MM-GG", null, null, null, null),
-            ParamDef.of("search_catasto_type", Kind.ENUM, "false", SubjectCatastoType.class, null, null, null, null, null, null, null)
+            ParamDef.of("provincia", Kind.STRING, "true", null, null, null, null, null, 2, null, null, null, null),
+            ParamDef.of("tipo_visura", Kind.ENUM, "true", TipoVisura.class, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("tax_code", Kind.STRING, "without:selected_value", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("selected_value", Kind.STRING, "false", null, null, "^[0-9]+#", "Valore di una riga di search-fiscal-code / search-company (campo value)", null, 255, null, null, null, null),
+            ParamDef.of("comune", Kind.STRING, "false", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("storica", Kind.BOOLEAN, "false", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("situazione_al", Kind.STRING, "false", null, null, "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "Data AAAA-MM-GG", null, null, null, null, null, null),
+            ParamDef.of("search_catasto_type", Kind.ENUM, "false", SubjectCatastoType.class, null, null, null, null, null, null, null, null, null)
     );
 
     private VisuraTaxData(Builder builder) {

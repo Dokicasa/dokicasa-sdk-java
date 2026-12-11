@@ -9,6 +9,8 @@ import it.dokicasa.sdk.scanner.enums.MappaTipoRichiesta;
 import it.dokicasa.sdk.scanner.enums.TipoFoglio;
 import it.dokicasa.sdk.scanner.enums.TipoNota;
 import it.dokicasa.sdk.scanner.enums.TipoVisura;
+import it.dokicasa.sdk.scanner.enums.Tipologia;
+import it.dokicasa.sdk.scanner.request.AttoCompravenduto;
 import it.dokicasa.sdk.scanner.request.Catasto;
 import it.dokicasa.sdk.scanner.request.ElaboratoPlanimetrico;
 import it.dokicasa.sdk.scanner.request.IspezioneCatasto;
@@ -26,6 +28,10 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.File;
 import java.lang.reflect.Method;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -203,9 +209,104 @@ class TypedRequestsTest {
         assertTrue(visura().toString().startsWith("VisuraCatasto{comune=Roma"));
     }
 
+    private static AttoCompravenduto.Builder atto() {
+        return AttoCompravenduto.builder().month(7).year(2026).comune("Genova").provincia("GE").foglio("12").particella("345");
+    }
+
+    @Test
+    void attoCompravendutoConNumeriListeEdEnum() {
+        AttoCompravenduto req = atto().subalterni("1", "12").tipologia(Tipologia.POSTO_AUTO).vani(5.5).rendita(new BigDecimal("0.01"))
+                .categoria("A/2").includeNote(false).build();
+
+        assertEquals(ScanType.ATTO_COMPRAVENDUTO, req.type());
+        Map<String, Object> params = req.toParams();
+        assertEquals(7, params.get("month"));
+        assertEquals(List.of("1", "12"), params.get("subalterni"));
+        assertEquals("posto_auto", params.get("tipologia"));
+        assertEquals(new BigDecimal("5.5"), params.get("vani"));
+        assertEquals(new BigDecimal("0.01"), params.get("rendita"));
+        assertEquals(false, params.get("include_note"));
+        JsonNode wire = it.dokicasa.sdk.internal.Json.toTree(params);
+        assertEquals("5.5", wire.get("vani").toString(), "BigDecimal va in JSON come numero");
+        assertEquals("[\"1\",\"12\"]", wire.get("subalterni").toString());
+        assertEquals(Tipologia.POSTO_AUTO, atto().tipologia("POSTO_AUTO").build().tipologia());
+        assertEquals(req, AttoCompravenduto.fromParams(params), "fromParams rilegge i suoi parametri");
+    }
+
+    @Test
+    void numeriConMinimoDecimale() {
+        assertEquals("da 0.5 a 100", errorsOf(() -> atto().vani(0.4).build()).get("vani"));
+        assertEquals("da 0.5 a 100", errorsOf(() -> atto().vani(100.5).build()).get("vani"));
+        assertEquals(new BigDecimal("0.5"), atto().vani(0.5).build().vani());
+        assertEquals("da 0.01 a -", errorsOf(() -> atto().rendita(new BigDecimal("0.009")).build()).get("rendita"));
+        assertEquals("da 1 a 12", errorsOf(() -> atto().month(13).build()).get("month"));
+        assertEquals("da 1970 a -", errorsOf(() -> atto().year(1969).build()).get("year"));
+    }
+
+    @Test
+    void numeriDaFromParams() {
+        AttoCompravenduto req = AttoCompravenduto.fromParams(Params.of("month", "7", "year", 2026, "comune", "Genova", "provincia", "GE",
+                "foglio", "12", "particella", "345", "vani", "5,5", "superficie", 80, "prezzo", 120000.0));
+        assertEquals(new BigDecimal("5.5"), req.vani());
+        assertEquals(new BigDecimal("80"), req.superficie());
+        assertEquals(0, new BigDecimal("120000").compareTo(req.prezzo()));
+
+        assertEquals("tipo non valido: atteso numero", errorsOf(() -> atto().build().toBuilder()
+                .fromParams(Params.of("rendita", "tanta")).build()).get("rendita"));
+    }
+
+    @Test
+    void ogniSubalternoDeveRispettareIlFormato() {
+        String error = errorsOf(() -> atto().subalterni("1", "12345").build()).get("subalterni");
+        assertEquals("elemento 2 (12345): Subalterno: da 1 a 4 cifre", error);
+
+        assertTrue(errorsOf(() -> atto().subalterni("1", "").build()).get("subalterni").startsWith("elemento 2"));
+        assertEquals("elemento 1: vuoto", errorsOf(() -> atto().subalterni(Collections.singletonList(null)).build()).get("subalterni"));
+    }
+
+    @Test
+    void alMassimo60Subalterni() {
+        List<String> subs = new ArrayList<>();
+        for (int i = 1; i <= 61; i++) {
+            subs.add(String.valueOf(i));
+        }
+        assertEquals("al massimo 60 elementi (sono 61)", errorsOf(() -> atto().subalterni(subs).build()).get("subalterni"));
+
+        List<String> sixty = new ArrayList<>(subs.subList(0, 60));
+        AttoCompravenduto req = atto().subalterni(sixty).build();
+        sixty.clear();
+        assertEquals(60, req.subalterni().size(), "la lista e' copiata: cambiarla dopo non tocca la richiesta");
+        assertThrows(UnsupportedOperationException.class, () -> req.subalterni().add("99"));
+    }
+
+    @Test
+    void listeDaFromParams() {
+        assertEquals(List.of("3", "4"), AttoCompravenduto.fromParams(Params.of("month", 7, "year", 2026, "comune", "Genova", "provincia", "GE",
+                "foglio", "12", "particella", "345", "subalterni", List.of(3, "4"))).subalterni(), "i numeri diventano stringhe");
+        assertEquals("tipo non valido: atteso lista di stringhe", errorsOf(() -> atto().build().toBuilder()
+                .fromParams(Params.of("subalterni", "3,4")).build()).get("subalterni"));
+        assertFalse(atto().subalterni(List.of()).build().toParams().containsKey("subalterni"), "una lista vuota non si manda");
+    }
+
+    @Test
+    void categoriaConIlPatternDellaSpecifica() {
+        for (String ok : List.of("A/2", "A02", "A2", "c 6", "F/1")) {
+            assertEquals(ok, atto().categoria(ok).build().categoria());
+        }
+        assertEquals("Categoria catastale: A/2, A02 o A2", errorsOf(() -> atto().categoria("Z/2").build()).get("categoria"));
+    }
+
+    @Test
+    void attoCompravendutoNonAccettaForceRefresh() {
+        assertEquals("non previsto per atto-compravenduto", errorsOf(() -> atto().forceRefresh(true).build()).get("force_refresh"));
+        assertTrue(errorsOf(() -> AttoCompravenduto.fromParams(Params.of("month", 7, "year", 2026, "comune", "Genova", "provincia", "GE",
+                "foglio", "12", "particella", "345", "force_refresh", true))).containsKey("force_refresh"));
+    }
+
     static Stream<Arguments> everyType() throws Exception {
         JsonNode spec = new ObjectMapper().readTree(new File("spec/scanner.json"));
-        Map<String, String> samples = Map.of("foglio", "1", "particella", "2", "anno_registro", "2020", "numero_registro_particolare", "10", "provincia", "RM");
+        Map<String, Object> samples = Map.of("foglio", "1", "particella", "2", "anno_registro", "2020", "numero_registro_particolare", "10", "provincia", "RM",
+                "month", 7, "year", 2026);
         Stream.Builder<Arguments> out = Stream.builder();
         spec.get("types").properties().forEach(e -> {
             Map<String, Object> params = new LinkedHashMap<>();

@@ -61,6 +61,8 @@ public final class Generator {
         EXAMPLES.put("indirizzo", "\"Via del Corso\"");
         EXAMPLES.put("numero_registro_particolare", "\"1234\"");
         EXAMPLES.put("anno_registro", "\"2020\"");
+        EXAMPLES.put("month", "7");
+        EXAMPLES.put("year", "2026");
     }
 
     private final JsonNode spec;
@@ -248,6 +250,8 @@ public final class Generator {
             params.addAll(optional);
 
             Set<String> imports = new TreeSet<>(List.of("it.dokicasa.sdk.ScanType", "java.util.List"));
+            List<String> omitted = new ArrayList<>();
+            type.path("omit_common").forEach(o -> omitted.add(o.asText()));
             StringBuilder defs = new StringBuilder();
             StringBuilder accessors = new StringBuilder();
             StringBuilder setters = new StringBuilder();
@@ -258,22 +262,13 @@ public final class Generator {
                 String prop = camel(name);
                 String desc = doc(p.path("description").asText(name));
                 String kind = p.get("type").asText();
-                String javaType;
+                String javaType = paramJavaType(p);
                 String enumType = null;
-                switch (kind) {
-                    case "enum":
-                        enumType = p.get("enum").asText();
-                        imports.add(enumClass(enumType));
-                        javaType = enumType;
-                        break;
-                    case "integer":
-                        javaType = "Integer";
-                        break;
-                    case "boolean":
-                        javaType = "Boolean";
-                        break;
-                    default:
-                        javaType = "String";
+                if (kind.equals("enum")) {
+                    enumType = p.get("enum").asText();
+                    imports.add(enumClass(enumType));
+                } else if (kind.equals("number")) {
+                    imports.add("java.math.BigDecimal");
                 }
                 String wire = "null";
                 if (p.has("wire")) {
@@ -287,20 +282,33 @@ public final class Generator {
                         .append(", ").append(quote(p.get("required").asText())).append(", ").append(enumType == null ? "null" : enumType + ".class")
                         .append(", ").append(wire).append(", ").append(p.has("regex") ? quote(p.get("regex").asText()) : "null").append(", ").append(hint)
                         .append(", ").append(intOrNull(p, "minLength")).append(", ").append(intOrNull(p, "maxLength"))
-                        .append(", ").append(intOrNull(p, "min")).append(", ").append(intOrNull(p, "max")).append("),\n");
+                        .append(", ").append(numberOrNull(p, "min")).append(", ").append(numberOrNull(p, "max"))
+                        .append(", ").append(p.has("items") ? "Kind." + p.get("items").asText().toUpperCase(Locale.ROOT) : "null")
+                        .append(", ").append(intOrNull(p, "maxItems")).append("),\n");
 
-                accessors.append("    /** ").append(desc).append(" */\n    public ").append(javaType).append(" ").append(prop)
+                accessors.append("    /** ").append(desc).append(" */\n").append(kind.equals("list") ? "    @SuppressWarnings(\"unchecked\")\n" : "")
+                        .append("    public ").append(javaType).append(" ").append(prop)
                         .append("() {\n        return (").append(javaType).append(") value(").append(quote(name)).append(");\n    }\n\n");
 
                 setters.append("        /** ").append(desc).append(" */\n        public Builder ").append(prop).append("(").append(javaType).append(" ").append(prop)
                         .append(") {\n            return set(").append(quote(name)).append(", ").append(prop).append(");\n        }\n\n");
+                if (kind.equals("number")) {
+                    setters.append("        /** ").append(desc).append(" */\n        public Builder ").append(prop).append("(double ").append(prop)
+                            .append(") {\n            return set(").append(quote(name)).append(", BigDecimal.valueOf(").append(prop).append("));\n        }\n\n");
+                }
+                if (kind.equals("list")) {
+                    String item = listItemType(p);
+                    setters.append("        /** ").append(desc).append(" */\n        public Builder ").append(prop).append("(").append(item).append("... ").append(prop)
+                            .append(") {\n            return set(").append(quote(name)).append(", ").append(prop).append(" == null ? null : java.util.Arrays.asList(").append(prop).append("));\n        }\n\n");
+                }
                 if (enumType != null) {
                     setters.append("        /** ").append(desc).append(", come stringa (\"").append(firstEnumValue(enumType)).append("\" o minuscolo). */\n        public Builder ")
                             .append(prop).append("(String ").append(prop).append(") {\n            return setEnum(").append(quote(name)).append(", ").append(enumType)
                             .append(".class, ").append(prop).append(");\n        }\n\n");
                 }
                 if (required.contains(p)) {
-                    String value = enumType != null ? enumType + "." + firstEnumConstant(enumType) : EXAMPLES.getOrDefault(name, "\"...\"");
+                    String value = enumType != null ? enumType + "." + firstEnumConstant(enumType)
+                            : EXAMPLES.getOrDefault(name, kind.equals("integer") || kind.equals("number") ? "1" : "\"...\"");
                     example.add("." + prop + "(" + value + ")");
                 }
             }
@@ -308,6 +316,10 @@ public final class Generator {
                 imports.add("java.util.Map");
             }
             String cross = "";
+            if (!omitted.isEmpty()) {
+                imports.add("java.util.Set");
+                cross += "        @Override\n        protected Set<String> omittedCommon() {\n            return Set.of(" + omitted.stream().map(Generator::quote).collect(Collectors.joining(", ")) + ");\n        }\n\n";
+            }
             if (type.has("rules")) {
                 imports.add("java.util.Map");
                 List<String> rules = new ArrayList<>();
@@ -322,7 +334,7 @@ public final class Generator {
                     });
                     rules.add("CrossRule.of(Map.of(" + String.join(", ", when) + "), Map.of(" + String.join(", ", forbid) + "), " + quote(rule.get("message").asText()) + ")");
                 }
-                cross = "        @Override\n        protected List<CrossRule> crossRules() {\n            return List.of(" + String.join(", ", rules) + ");\n        }\n\n";
+                cross += "        @Override\n        protected List<CrossRule> crossRules() {\n            return List.of(" + String.join(", ", rules) + ");\n        }\n\n";
             }
             List<String> stepParams = new ArrayList<>();
             for (String step : List.of("selected_value", "address_value", "elaborato_planimetrico")) {
@@ -365,6 +377,38 @@ public final class Generator {
         return p.has(key) ? String.valueOf(p.get(key).asInt()) : "null";
     }
 
+    /** min/max: intero com'e' (1), decimale come letterale double (0.5). */
+    private static String numberOrNull(JsonNode p, String key) {
+        if (!p.has(key)) {
+            return "null";
+        }
+        JsonNode n = p.get(key);
+        return n.isIntegralNumber() ? String.valueOf(n.asLong()) : n.asText();
+    }
+
+    /** Tipo Java di un parametro di richiesta. */
+    private static String paramJavaType(JsonNode p) {
+        switch (p.get("type").asText()) {
+            case "enum":
+                return p.get("enum").asText();
+            case "integer":
+                return "Integer";
+            case "number":
+                return "BigDecimal";
+            case "boolean":
+                return "Boolean";
+            case "list":
+                return "List<" + listItemType(p) + ">";
+            default:
+                return "String";
+        }
+    }
+
+    /** Tipo degli elementi di un parametro list (items: string o integer). */
+    private static String listItemType(JsonNode p) {
+        return p.path("items").asText("string").equals("integer") ? "Integer" : "String";
+    }
+
     private String firstEnumValue(String enumName) {
         return spec.get("enums").get(enumName).get("values").fieldNames().next();
     }
@@ -405,8 +449,13 @@ public final class Generator {
                 String body;
                 switch (def.get("type").asText()) {
                     case "integer":
-                        returnType = "Long";
-                        body = "integer(" + paths + ")";
+                        if (def.has("default")) {
+                            returnType = "long";
+                            body = "integerOr(" + def.get("default").asLong() + "L, " + paths + ")";
+                        } else {
+                            returnType = "Long";
+                            body = "integer(" + paths + ")";
+                        }
                         break;
                     case "number":
                     case "decimal":
@@ -436,8 +485,13 @@ public final class Generator {
                         break;
                     case "map":
                         imports.add("java.util.Map");
-                        returnType = "Map<String, String>";
-                        body = "stringMap(" + paths + ")";
+                        if (def.has("model")) {
+                            returnType = "Map<String, " + def.get("model").asText() + ">";
+                            body = "mapOf(" + def.get("model").asText() + "::of, " + paths + ")";
+                        } else {
+                            returnType = "Map<String, String>";
+                            body = "stringMap(" + paths + ")";
+                        }
                         break;
                     case "raw":
                         returnType = "JsonNode";
@@ -456,8 +510,16 @@ public final class Generator {
                         break;
                     case "list":
                         imports.add("java.util.List");
-                        returnType = "List<" + def.get("model").asText() + ">";
-                        body = "listOf(" + def.get("model").asText() + "::of, " + paths + ")";
+                        if (def.has("model")) {
+                            returnType = "List<" + def.get("model").asText() + ">";
+                            body = "listOf(" + def.get("model").asText() + "::of, " + paths + ")";
+                        } else if (def.path("items").asText("string").equals("integer")) {
+                            returnType = "List<Long>";
+                            body = "longList(" + paths + ")";
+                        } else {
+                            returnType = "List<String>";
+                            body = "stringList(" + paths + ")";
+                        }
                         break;
                     default:
                         returnType = "String";
@@ -483,11 +545,18 @@ public final class Generator {
 
     // ---------------------------------------------------------------- docs/ricerche.md
 
+    private static String omittedText(JsonNode type) {
+        List<String> out = new ArrayList<>();
+        type.get("omit_common").forEach(o -> out.add("`" + camel(o.asText()) + "()`"));
+        return String.join(", ", out);
+    }
+
     private void docs() {
         StringBuilder md = new StringBuilder("# Tipi di ricerca\n\n<!-- GENERATO da spec/scanner.json: non modificare a mano. -->\n\n")
                 .append("Una classe per ogni tipo, in `it.dokicasa.sdk.scanner.request`, con il suo builder: i parametri\n")
                 .append("obbligatori sono controllati da `build()`, che lancia `InvalidRequestException` prima di qualsiasi\n")
-                .append("chiamata. Tutti i builder hanno in piu' `webhook()`, `callback()`, `forceRefresh()` ed `extra()`.\n\n")
+                .append("chiamata. Tutti i builder hanno in piu' `webhook()`, `callback()`, `forceRefresh()` ed `extra()`\n")
+                .append("(salvo dove indicato). Tra parentesi i valori minimo e massimo.\n\n")
                 .append("Specifica: versione ").append(spec.get("version").asText()).append(".\n\n| Classe | Tipo API | Cosa fa |\n|---|---|---|\n");
         spec.get("types").properties().forEach(e -> md.append("| [`").append(e.getValue().get("class").asText()).append("`](#")
                 .append(e.getValue().get("class").asText().toLowerCase(Locale.ROOT)).append(") | `").append(e.getKey()).append("` | ")
@@ -496,6 +565,7 @@ public final class Generator {
             JsonNode type = e.getValue();
             md.append("\n## ").append(type.get("class").asText()).append("\n\n").append(type.get("summary").asText()).append(". `POST /api/scanner/")
                     .append(e.getKey()).append("`, risultato: `").append(type.get("result").asText()).append("`.\n\n")
+                    .append(type.has("omit_common") ? "Senza " + omittedText(type) + ": questa ricerca non li accetta.\n\n" : "")
                     .append("| Metodo del builder | Parametro API | Tipo | Obbligatorio | Descrizione |\n|---|---|---|---|---|\n");
             for (JsonNode p : type.get("params")) {
                 if (p.path("common").asBoolean(false)) {
@@ -505,7 +575,14 @@ public final class Generator {
                 String reqText = req.equals("true") || req.equals("sdk") ? "si" : req.startsWith("without:") ? "se manca `" + req.substring(8) + "`"
                         : req.startsWith("with:") ? "con `" + req.substring(5) + "`" : "";
                 String t = p.get("type").asText();
-                String javaType = t.equals("enum") ? p.get("enum").asText() : t.equals("integer") ? "Integer" : t.equals("boolean") ? "Boolean" : "String";
+                String javaType = paramJavaType(p).replace("<", "&lt;").replace(">", "&gt;");
+                if (p.has("min") || p.has("max")) {
+                    javaType += !p.has("max") ? " (da " + p.get("min").asText() + ")" : !p.has("min") ? " (fino a " + p.get("max").asText() + ")"
+                            : " (" + p.get("min").asText() + "-" + p.get("max").asText() + ")";
+                }
+                if (p.has("maxItems")) {
+                    javaType += ", al massimo " + p.get("maxItems").asInt();
+                }
                 md.append("| `").append(camel(p.get("name").asText())).append("()` | `").append(p.get("name").asText()).append("` | ").append(javaType)
                         .append(" | ").append(reqText).append(" | ").append(p.path("description").asText()).append(" |\n");
             }

@@ -16,10 +16,10 @@ import java.util.List;
  */
 public final class TaxData extends AbstractScanRequest {
     private static final List<ParamDef> PARAMS = List.of(
-            ParamDef.of("tax_code", Kind.STRING, "true", null, null, null, null, null, null, null, null),
-            ParamDef.of("provincia", Kind.STRING, "false", null, null, null, null, null, 2, null, null),
-            ParamDef.of("comune", Kind.STRING, "false", null, null, null, null, null, 100, null, null),
-            ParamDef.of("search_catasto_type", Kind.ENUM, "false", SubjectCatastoType.class, null, null, null, null, null, null, null)
+            ParamDef.of("tax_code", Kind.STRING, "true", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("provincia", Kind.STRING, "false", null, null, null, null, null, 2, null, null, null, null),
+            ParamDef.of("comune", Kind.STRING, "false", null, null, null, null, null, 100, null, null, null, null),
+            ParamDef.of("search_catasto_type", Kind.ENUM, "false", SubjectCatastoType.class, null, null, null, null, null, null, null, null, null)
     );
 
     private TaxData(Builder builder) {

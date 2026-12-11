@@ -19,14 +19,14 @@ import java.util.List;
  */
 public final class ListAddresses extends AbstractScanRequest {
     private static final List<ParamDef> PARAMS = List.of(
-            ParamDef.of("indirizzo", Kind.STRING, "true", null, null, null, null, null, null, null, null),
-            ParamDef.of("comune", Kind.STRING, "true", null, null, null, null, null, null, null, null),
-            ParamDef.of("provincia", Kind.STRING, "true", null, null, null, null, null, 2, null, null),
-            ParamDef.of("address_value", Kind.STRING, "false", null, null, null, null, null, null, null, null),
-            ParamDef.of("numero_civico", Kind.STRING, "false", null, null, null, null, null, null, null, null),
-            ParamDef.of("search_catasto_type", Kind.ENUM, "false", CatastoType.class, null, null, null, null, null, null, null),
-            ParamDef.of("with_owners", Kind.BOOLEAN, "false", null, null, null, null, null, null, null, null),
-            ParamDef.of("owners_max_units", Kind.INTEGER, "false", null, null, null, null, null, null, 1, 200)
+            ParamDef.of("indirizzo", Kind.STRING, "true", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("comune", Kind.STRING, "true", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("provincia", Kind.STRING, "true", null, null, null, null, null, 2, null, null, null, null),
+            ParamDef.of("address_value", Kind.STRING, "false", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("numero_civico", Kind.STRING, "false", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("search_catasto_type", Kind.ENUM, "false", CatastoType.class, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("with_owners", Kind.BOOLEAN, "false", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("owners_max_units", Kind.INTEGER, "false", null, null, null, null, null, null, 1, 200, null, null)
     );
 
     private ListAddresses(Builder builder) {

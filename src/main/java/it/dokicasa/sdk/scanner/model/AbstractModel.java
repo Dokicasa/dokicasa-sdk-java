@@ -88,6 +88,12 @@ public abstract class AbstractModel {
         return text.matches("-?\\d{1,18}") ? Long.valueOf(text) : null;
     }
 
+    /** Intero con un valore di default quando manca o non e' un numero. */
+    protected final long integerOr(long fallback, String... paths) {
+        Long value = integer(paths);
+        return value == null ? fallback : value;
+    }
+
     /** Numero anche scritto all'italiana: "1.239,50" diventa 1239.50. */
     protected final BigDecimal decimal(String... paths) {
         JsonNode node = first(paths);
@@ -161,9 +167,13 @@ public abstract class AbstractModel {
         return node != null && node.isObject() ? factory.apply(node) : null;
     }
 
+    /**
+     * Lista di modelli. Accetta anche un oggetto (l'API e' PHP: un array con chiavi non consecutive
+     * arriva come oggetto) e ne prende i valori in ordine.
+     */
     protected final <M> List<M> listOf(Function<JsonNode, M> factory, String... paths) {
         JsonNode node = first(paths);
-        if (node == null || !node.isArray()) {
+        if (node == null || !node.isContainerNode()) {
             return Collections.emptyList();
         }
         List<M> out = new ArrayList<>();
@@ -173,6 +183,64 @@ public abstract class AbstractModel {
             }
         }
         return Collections.unmodifiableList(out);
+    }
+
+    /** Lista di stringhe (anche da numeri); gli elementi vuoti o non scalari si saltano. */
+    protected final List<String> stringList(String... paths) {
+        JsonNode node = first(paths);
+        if (node == null || !node.isContainerNode()) {
+            return Collections.emptyList();
+        }
+        List<String> out = new ArrayList<>();
+        for (JsonNode item : node) {
+            if (item.isValueNode() && !item.isNull() && !item.asText().isEmpty()) {
+                out.add(item.asText());
+            }
+        }
+        return Collections.unmodifiableList(out);
+    }
+
+    /** Lista di interi; gli elementi che non sono numeri interi si saltano. */
+    protected final List<Long> longList(String... paths) {
+        JsonNode node = first(paths);
+        if (node == null || !node.isContainerNode()) {
+            return Collections.emptyList();
+        }
+        List<Long> out = new ArrayList<>();
+        for (JsonNode item : node) {
+            if (item.isIntegralNumber()) {
+                out.add(item.asLong());
+            } else if (item.isTextual() && item.asText().trim().matches("-?\\d{1,18}")) {
+                out.add(Long.valueOf(item.asText().trim()));
+            }
+        }
+        return Collections.unmodifiableList(out);
+    }
+
+    /**
+     * Mappa chiave -> modello, nell'ordine dell'API. L'API e' PHP: una mappa vuota arriva come
+     * lista vuota [], e una con chiavi 0..n-1 come lista: le chiavi diventano gli indici.
+     */
+    protected final <M> Map<String, M> mapOf(Function<JsonNode, M> factory, String... paths) {
+        JsonNode node = first(paths);
+        if (node == null || !node.isContainerNode()) {
+            return Collections.emptyMap();
+        }
+        Map<String, M> out = new LinkedHashMap<>();
+        if (node.isObject()) {
+            for (Map.Entry<String, JsonNode> field : node.properties()) {
+                if (field.getValue().isObject()) {
+                    out.put(field.getKey(), factory.apply(field.getValue()));
+                }
+            }
+        } else {
+            for (int i = 0; i < node.size(); i++) {
+                if (node.get(i).isObject()) {
+                    out.put(String.valueOf(i), factory.apply(node.get(i)));
+                }
+            }
+        }
+        return Collections.unmodifiableMap(out);
     }
 
     protected final Map<String, String> stringMap(String... paths) {

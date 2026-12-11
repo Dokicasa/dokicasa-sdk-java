@@ -2,7 +2,13 @@ package it.dokicasa.sdk;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import it.dokicasa.sdk.internal.Json;
+import it.dokicasa.sdk.scanner.enums.AttoStage;
+import it.dokicasa.sdk.scanner.enums.AttoUnitStatus;
 import it.dokicasa.sdk.scanner.enums.CatastoType;
+import it.dokicasa.sdk.scanner.enums.NotaStatus;
+import it.dokicasa.sdk.scanner.model.Atto;
+import it.dokicasa.sdk.scanner.model.AttoCompravendutoResult;
+import it.dokicasa.sdk.scanner.model.AttoUnit;
 import it.dokicasa.sdk.scanner.model.Company;
 import it.dokicasa.sdk.scanner.model.Owner;
 import it.dokicasa.sdk.scanner.model.Person;
@@ -20,9 +26,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TypedModelsTest {
+
+    private static JsonNode parse(String text) {
+        try {
+            return Json.decode(text);
+        } catch (java.io.IOException e) {
+            throw new IllegalArgumentException(e);
+        }
+    }
 
     private static JsonNode json(Object... kv) {
         return Json.toTree(Params.of(kv));
@@ -175,5 +190,92 @@ class TypedModelsTest {
         ScannerRequest nota = ScannerRequest.of(json("type", "NOTA-CATASTO", "result", Params.of("needs_selection", true,
                 "rows_telematiche", List.of(Params.of("value", "T1", "label", "Nota 1")))));
         assertEquals("T1", nota.parcelChoices().get(0).value());
+    }
+
+    static final String ATTO_DONE = "{\"stage\":\"DONE\",\"found\":true,\"units_total\":1,\"units_checked\":1,\"units\":{\"1\":{\"status\":\"DONE\","
+            + "\"scanner_request_id\":2925001,\"score\":40,\"matched\":[\"categoria\"],\"atti\":[{\"date\":\"10/07/2026\",\"month\":7,\"year\":2026,"
+            + "\"notary\":\"CHIAVASSA ANTONIO\",\"notary_seat\":\"GENOVA (GE)\",\"repertorio\":\"77064\",\"description\":\"COMPRAVENDITA\",\"is_sale\":true,"
+            + "\"registro_particolare\":\"19929\",\"anno_registro\":\"2026\",\"conservatoria\":\"GENOVA\",\"recorded_at\":\"14/07/2026\"}]}},"
+            + "\"ranked_by\":[\"categoria\"],\"atti\":{\"19929/2026\":{\"date\":\"10/07/2026\",\"month\":7,\"year\":2026,\"notary\":\"CHIAVASSA ANTONIO\","
+            + "\"repertorio\":\"77064\",\"description\":\"COMPRAVENDITA\",\"is_sale\":true,\"registro_particolare\":\"19929\",\"anno_registro\":\"2026\","
+            + "\"conservatoria\":\"GENOVA\",\"recorded_at\":\"14/07/2026\",\"matched_on\":\"deed_date\",\"key\":\"19929/2026\",\"subalterni\":[\"1\"],"
+            + "\"visura_request_id\":2925001,\"nota_request_id\":2925012,\"nota_status\":\"DONE\",\"pdf_path\":\"https://api.dokicasa.it/api/visure/2085015445\"}},"
+            + "\"message\":\"Atto trovato\",\"pdf_path\":\"https://api.dokicasa.it/api/visure/2085015445\",\"request_id\":\"2085015445\",\"is_nota_negativa\":false}";
+
+    @Test
+    void attoCompravendutoTrovato() {
+        ScannerRequest req = ScannerRequest.of(json("id", 2925000, "type", "ATTO-COMPRAVENDUTO", "status", "SUCCESS", "result", parse(ATTO_DONE)));
+
+        assertEquals(ScanType.ATTO_COMPRAVENDUTO, req.scanType());
+        AttoCompravendutoResult r = req.attoCompravenduto();
+        assertNotNull(r);
+        assertEquals(AttoStage.DONE, r.stage());
+        assertEquals(Boolean.TRUE, r.found());
+        assertEquals(1L, r.unitsTotal());
+        assertEquals(1L, r.unitsChecked());
+        assertEquals(List.of("categoria"), r.rankedBy());
+        assertEquals("Atto trovato", r.message());
+        assertFalse(r.isNotaNegativa());
+        assertFalse(req.isNegative());
+
+        AttoUnit unit = r.units().get("1");
+        assertEquals(AttoUnitStatus.DONE, unit.status());
+        assertEquals(2925001L, unit.scannerRequestId());
+        assertEquals(0, new BigDecimal("40").compareTo(unit.score()));
+        assertEquals(List.of("categoria"), unit.matched());
+        assertEquals("CHIAVASSA ANTONIO", unit.atti().get(0).notary());
+        assertEquals("GENOVA (GE)", unit.atti().get(0).notarySeat());
+
+        assertEquals(List.of("19929/2026"), List.copyOf(r.atti().keySet()));
+        Atto atto = r.atti().get("19929/2026");
+        assertEquals("10/07/2026", atto.date());
+        assertEquals(7L, atto.month());
+        assertEquals(2026L, atto.year());
+        assertTrue(atto.isSale());
+        assertEquals("19929", atto.registroParticolare());
+        assertEquals("deed_date", atto.matchedOn());
+        assertEquals(List.of("1"), atto.subalterni());
+        assertEquals(2925012L, atto.notaRequestId());
+        assertEquals(NotaStatus.DONE, atto.notaStatus());
+        assertEquals("https://api.dokicasa.it/api/visure/2085015445", atto.pdfPath());
+
+        assertEquals("https://api.dokicasa.it/api/visure/2085015445", r.pdfPath());
+        assertEquals(r.pdfPath(), req.pdfUrl(), "il PDF dell'atto si scarica col downloadDocument di sempre");
+        assertThrows(UnsupportedOperationException.class, () -> r.atti().clear());
+    }
+
+    @Test
+    void attoCompravendutoInCorsoConMappeVuoteComeListe() {
+        ScannerRequest req = ScannerRequest.of(parse("{\"id\":1,\"type\":\"ATTO-COMPRAVENDUTO\",\"status\":\"SCANNING\",\"result\":"
+                + "{\"stage\":\"VISURE\",\"found\":null,\"units_total\":23,\"units_checked\":7,"
+                + "\"units\":{\"1\":{\"status\":\"DONE\",\"atti\":[]},\"2\":{\"status\":\"DISPATCHED\",\"scanner_request_id\":2925002},"
+                + "\"3\":{\"status\":\"PENDING\",\"matched\":[]}},\"atti\":[]}}"));
+
+        AttoCompravendutoResult r = req.attoCompravenduto();
+        assertEquals(AttoStage.VISURE, r.stage());
+        assertNull(r.found(), "found e' null finche' la ricerca gira");
+        assertEquals(23L, r.unitsTotal());
+        assertEquals(7L, r.unitsChecked());
+        assertEquals(List.of("1", "2", "3"), List.copyOf(r.units().keySet()));
+        assertEquals(AttoUnitStatus.DISPATCHED, r.units().get("2").status());
+        assertEquals(List.of(), r.units().get("1").atti());
+        assertEquals(List.of(), r.units().get("3").matched());
+        assertEquals(Map.of(), r.atti(), "[] dell'API PHP = mappa vuota");
+        assertEquals(List.of(), r.rankedBy());
+        assertNull(r.pdfPath());
+        assertFalse(req.isNegative());
+    }
+
+    @Test
+    void attoCompravendutoMappaComeListaPhpENessunAtto() {
+        AttoCompravendutoResult r = AttoCompravendutoResult.of(parse("{\"units\":[{\"status\":\"FAILED\"}],\"units_total\":\"x\"}"));
+        assertEquals(AttoUnitStatus.FAILED, r.units().get("0").status(), "chiavi 0..n-1: PHP manda una lista");
+        assertEquals(0L, r.unitsTotal(), "default della specifica");
+        assertEquals(0L, r.unitsChecked());
+
+        ScannerRequest none = ScannerRequest.of(json("type", "ATTO-COMPRAVENDUTO", "status", "SUCCESS",
+                "result", Params.of("stage", "DONE", "found", false, "units_total", 3, "atti", List.of())));
+        assertTrue(none.isNegative(), "nessun atto nel mese = esito negativo");
+        assertNull(ScannerRequest.of(json("type", "VISURA-CATASTO", "result", Params.of("pdf_path", "x"))).attoCompravenduto());
     }
 }

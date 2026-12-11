@@ -20,15 +20,15 @@ import java.util.List;
  */
 public final class VisuraCatasto extends AbstractScanRequest {
     private static final List<ParamDef> PARAMS = List.of(
-            ParamDef.of("comune", Kind.STRING, "true", null, null, null, null, null, null, null, null),
-            ParamDef.of("provincia", Kind.STRING, "true", null, null, null, null, null, 2, null, null),
-            ParamDef.of("foglio", Kind.STRING, "true", null, null, "^[A-Za-z0-9]{1,4}$", "Foglio: da 1 a 4 caratteri, lettere o cifre", null, null, null, null),
-            ParamDef.of("particella", Kind.STRING, "true", null, null, "^[0-9]{1,5}(/[0-9A-Za-z]{1,4})?$", "Particella: da 1 a 5 cifre, eventualmente /denominatore", null, null, null, null),
-            ParamDef.of("tipo_visura", Kind.ENUM, "true", TipoVisura.class, null, null, null, null, null, null, null),
-            ParamDef.of("subalterno", Kind.STRING, "false", null, null, "^(?!0+$)[0-9]{1,4}$", "Subalterno: da 1 a 4 cifre, diverso da 0", null, null, null, null),
-            ParamDef.of("search_catasto_type", Kind.ENUM, "false", CatastoType.class, null, null, null, null, null, null, null),
-            ParamDef.of("enable_multi_step", Kind.BOOLEAN, "false", null, null, null, null, null, null, null, null),
-            ParamDef.of("selected_value", Kind.STRING, "false", null, null, null, null, null, null, null, null)
+            ParamDef.of("comune", Kind.STRING, "true", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("provincia", Kind.STRING, "true", null, null, null, null, null, 2, null, null, null, null),
+            ParamDef.of("foglio", Kind.STRING, "true", null, null, "^[A-Za-z0-9]{1,4}$", "Foglio: da 1 a 4 caratteri, lettere o cifre", null, null, null, null, null, null),
+            ParamDef.of("particella", Kind.STRING, "true", null, null, "^[0-9]{1,5}(/[0-9A-Za-z]{1,4})?$", "Particella: da 1 a 5 cifre, eventualmente /denominatore", null, null, null, null, null, null),
+            ParamDef.of("tipo_visura", Kind.ENUM, "true", TipoVisura.class, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("subalterno", Kind.STRING, "false", null, null, "^(?!0+$)[0-9]{1,4}$", "Subalterno: da 1 a 4 cifre, diverso da 0", null, null, null, null, null, null),
+            ParamDef.of("search_catasto_type", Kind.ENUM, "false", CatastoType.class, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("enable_multi_step", Kind.BOOLEAN, "false", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("selected_value", Kind.STRING, "false", null, null, null, null, null, null, null, null, null, null)
     );
 
     private VisuraCatasto(Builder builder) {

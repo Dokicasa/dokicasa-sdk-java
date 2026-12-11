@@ -23,7 +23,8 @@ public enum ScanType implements ApiValue {
     SEARCH_COMPANY("search-company"),
     IMMOBILI_BY_NAME("immobili-by-name"),
     LIST_ADDRESSES("list-addresses"),
-    BULK_LIST_ADDRESSES("bulk-list-addresses");
+    BULK_LIST_ADDRESSES("bulk-list-addresses"),
+    ATTO_COMPRAVENDUTO("atto-compravenduto");
 
     private final String value;
 

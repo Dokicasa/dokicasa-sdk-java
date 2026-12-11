@@ -16,7 +16,7 @@ import java.util.List;
  */
 public final class BulkListAddresses extends AbstractScanRequest {
     private static final List<ParamDef> PARAMS = List.of(
-            ParamDef.of("search_mode", Kind.ENUM, "false", SearchMode.class, null, null, null, null, null, null, null)
+            ParamDef.of("search_mode", Kind.ENUM, "false", SearchMode.class, null, null, null, null, null, null, null, null, null)
     );
 
     private BulkListAddresses(Builder builder) {

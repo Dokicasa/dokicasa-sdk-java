@@ -19,10 +19,10 @@ import java.util.List;
  */
 public final class ImmobiliByName extends AbstractScanRequest {
     private static final List<ParamDef> PARAMS = List.of(
-            ParamDef.of("first_name", Kind.STRING, "true", null, null, null, null, null, null, null, null),
-            ParamDef.of("last_name", Kind.STRING, "true", null, null, null, null, null, null, null, null),
-            ParamDef.of("selected_value", Kind.STRING, "false", null, null, null, null, null, null, null, null),
-            ParamDef.of("search_catasto_type", Kind.ENUM, "false", SubjectCatastoType.class, null, null, null, null, null, null, null)
+            ParamDef.of("first_name", Kind.STRING, "true", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("last_name", Kind.STRING, "true", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("selected_value", Kind.STRING, "false", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("search_catasto_type", Kind.ENUM, "false", SubjectCatastoType.class, null, null, null, null, null, null, null, null, null)
     );
 
     private ImmobiliByName(Builder builder) {

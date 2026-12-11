@@ -15,10 +15,10 @@ import java.util.List;
  */
 public final class SearchFiscalCode extends AbstractScanRequest {
     private static final List<ParamDef> PARAMS = List.of(
-            ParamDef.of("first_name", Kind.STRING, "true", null, null, null, null, null, null, null, null),
-            ParamDef.of("last_name", Kind.STRING, "true", null, null, null, null, null, null, null, null),
-            ParamDef.of("provincia", Kind.STRING, "false", null, null, null, null, null, 2, null, null),
-            ParamDef.of("birth_date", Kind.STRING, "false", null, null, "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "Data AAAA-MM-GG", null, null, null, null)
+            ParamDef.of("first_name", Kind.STRING, "true", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("last_name", Kind.STRING, "true", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("provincia", Kind.STRING, "false", null, null, null, null, null, 2, null, null, null, null),
+            ParamDef.of("birth_date", Kind.STRING, "false", null, null, "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "Data AAAA-MM-GG", null, null, null, null, null, null)
     );
 
     private SearchFiscalCode(Builder builder) {

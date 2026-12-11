@@ -4,11 +4,11 @@
   <img alt="HTTP" src="https://img.shields.io/badge/HTTP-java.net.http-00C9B7">
   <img alt="dipendenze" src="https://img.shields.io/badge/dipendenze-solo%20Jackson-00C9B7">
   <img alt="licenza" src="https://img.shields.io/badge/licenza-MIT-00C9B7">
-  <img alt="test" src="https://img.shields.io/badge/test-227%20passati-2EA44F">
+  <img alt="test" src="https://img.shields.io/badge/test-237%20passati-2EA44F">
   <a href="https://docs.dokicasa.it/market-scanner"><img alt="docs" src="https://img.shields.io/badge/docs-docs.dokicasa.it-0B3B5C"></a>
 </p>
 
-**[Javadoc](https://docs.dokicasa.it/sdk/java/0.2.2/index.html)** · **[Tutti i tipi di ricerca](docs/ricerche.md)** · **[API Market Scanner](https://docs.dokicasa.it/market-scanner)** · **[Sandbox e token di prova](https://docs.dokicasa.it/market-scanner#test)** · **[Esempi](examples/)** · **[Changelog](CHANGELOG.md)**
+**[Javadoc](https://docs.dokicasa.it/sdk/java/0.3.0/index.html)** · **[Tutti i tipi di ricerca](docs/ricerche.md)** · **[API Market Scanner](https://docs.dokicasa.it/market-scanner)** · **[Sandbox e token di prova](https://docs.dokicasa.it/market-scanner#test)** · **[Esempi](examples/)** · **[Changelog](CHANGELOG.md)**
 
 # dokicasa-sdk-java
 
@@ -28,7 +28,7 @@ stessi nomi, stesse regole su ritentativi ed errori.
 
 | | |
 |---|---|
-| **Coordinate** | `it.dokicasa:dokicasa-sdk-java:0.2.2` (Maven Central) |
+| **Coordinate** | `it.dokicasa:dokicasa-sdk-java:0.3.0` (Maven Central) |
 | **Java** | 11 o successivo |
 | **HTTP** | `java.net.http.HttpClient` del JDK, nessuna libreria esterna |
 | **Dipendenze** | solo `com.fasterxml.jackson.core:jackson-databind` |
@@ -50,7 +50,7 @@ l'unica dipendenza è Jackson.
 <dependency>
     <groupId>it.dokicasa</groupId>
     <artifactId>dokicasa-sdk-java</artifactId>
-    <version>0.2.2</version>
+    <version>0.3.0</version>
 </dependency>
 ```
 
@@ -58,7 +58,7 @@ l'unica dipendenza è Jackson.
 
 ```groovy
 dependencies {
-    implementation 'it.dokicasa:dokicasa-sdk-java:0.2.2'
+    implementation 'it.dokicasa:dokicasa-sdk-java:0.3.0'
 }
 ```
 
@@ -66,13 +66,13 @@ dependencies {
 
 ```kotlin
 dependencies {
-    implementation("it.dokicasa:dokicasa-sdk-java:0.2.2")
+    implementation("it.dokicasa:dokicasa-sdk-java:0.3.0")
 }
 ```
 
 In alternativa lo stesso pacchetto si prende da [JitPack](https://jitpack.io/#Dokicasa/dokicasa-sdk-java),
 che lo compila dal repository GitHub: repository `https://jitpack.io` e dipendenza
-`com.github.Dokicasa:dokicasa-sdk-java:v0.2.2`.
+`com.github.Dokicasa:dokicasa-sdk-java:v0.3.0`.
 
 ## Avvio rapido
 
@@ -164,7 +164,7 @@ quelli fidati, nemmeno seguendo un redirect.
 Ogni tipo di ricerca ha la sua classe in `it.dokicasa.sdk.scanner.request`, con un builder: i
 parametri obbligatori li controlla `build()`. **L'elenco completo, con tutti i parametri e i valori
 ammessi, è in [docs/ricerche.md](docs/ricerche.md)**; ogni metodo è documentato anche nel
-[Javadoc](https://docs.dokicasa.it/sdk/java/0.2.2/index.html).
+[Javadoc](https://docs.dokicasa.it/sdk/java/0.3.0/index.html).
 
 | Classe | Cosa fa |
 |---|---|
@@ -180,6 +180,7 @@ ammessi, è in [docs/ricerche.md](docs/ricerche.md)**; ogni metodo è documentat
 | `NotaCatasto` / `NotaTaxData` | Nota di trascrizione o iscrizione (PDF) |
 | `MappaCatasto` / `MappaSezioni` / `ElaboratoPlanimetrico` / `ElencoImmobili` | Mappe ed elaborati (PDF) |
 | `BulkListAddresses` | Censimento di zona |
+| `AttoCompravenduto` | Atto di una compravendita da mese, anno e particella (PDF della nota) |
 
 ```java
 ScannerRequest intestatari = dk.scanner().run(IntestatariCatasto.builder()
@@ -210,7 +211,7 @@ VisuraCatasto sub7 = base.toBuilder().subalterno("7").webhook("https://tuosito.i
 ```
 
 Tutti i builder hanno anche `webhook()`, `callback()`, `forceRefresh()` ed `extra(nome, valore)` per un
-parametro nuovo dell'API che l'SDK non conosce ancora. Gli enum si passano anche come stringa
+parametro nuovo dell'API che l'SDK non conosce ancora (`AttoCompravenduto` non accetta `forceRefresh()`). Gli enum si passano anche come stringa
 (`.tipoVisura("analitica")`).
 
 **Gli errori si scoprono prima di spendere.** Obbligatori mancanti, formati sbagliati (foglio,
@@ -240,6 +241,7 @@ try {
 | `addresses()` | le vie del passo 1 di `ListAddresses` |
 | `needsSelection()`, `choices()`, `parcelChoices()` | la scelta richiesta nelle ricerche in più passi (omonimi; immobili o note delle visure, ispezioni e note) |
 | `sections()` | le sezioni del comune (`MappaSezioni`) |
+| `attoCompravenduto()` | avanzamento e atti trovati (`AttoCompravenduto`) |
 | `ownersLookup()` | l'avanzamento dei proprietari (`with_owners`) |
 | `raw()`, `get("campo.annidato")` | il `JsonNode` dell'API così com'è, anche i campi che l'SDK non conosce |
 
@@ -299,6 +301,40 @@ if (visura.needsSelection()) {
 ```
 
 `value()` va rimandato identico, così com'è: l'SDK non lo tocca.
+
+### Atto da compravenduto
+
+Dal mese e anno di una vendita e dalla particella, la ricerca legge le visure storiche dei
+subalterni e scarica la nota di trascrizione dell'atto. I dati della vendita (categoria, vani,
+superficie, rendita, prezzo...) sono facoltativi: fanno leggere prima i subalterni più simili.
+Può durare diversi minuti: meglio `create` e poi `waitFor` con un timeout largo.
+
+```java
+AttoCompravenduto richiesta = AttoCompravenduto.builder()
+        .month(7).year(2026)
+        .comune("Genova").provincia("GE").foglio("12").particella("345")
+        .subalterni("1", "4")              // facoltativo, al massimo 60; senza, tutti quelli della particella
+        .categoria("A/2").vani(5.5)        // facoltativi: decidono solo l'ordine di lettura
+        .build();
+
+ScanCreated created = dk.scanner().create(richiesta);
+ScannerRequest ricerca = dk.scanner().waitFor(created, ScanOptions.builder()
+        .timeout(Duration.ofMinutes(60))
+        .onProgress(p -> System.out.printf("%s %.0f%%%n", p.status(), p.percentage()))
+        .build());
+
+AttoCompravendutoResult esito = ricerca.attoCompravenduto();
+if (Boolean.TRUE.equals(esito.found())) {          // null finche' la ricerca gira, false se nel mese non c'e' un atto
+    for (Atto atto : esito.atti().values()) {      // chiave "registro/anno", le compravendite per prime
+        System.out.println(atto.date() + " " + atto.description() + " notaio " + atto.notary());
+    }
+    dk.scanner().downloadDocument(ricerca, Path.of("atto.pdf"));   // l'atto scelto (pdfPath())
+}
+```
+
+Durante l'attesa `find(id).attoCompravenduto()` dà la fase (`stage()`: `LISTING`, `VISURE`, `NOTES`,
+`DONE`), `unitsChecked()` su `unitsTotal()` e lo stato di ogni subalterno in `units()`. Un singolo
+atto si scarica anche con `dk.scanner().downloadDocument(atto, Path.of("..."))`.
 
 ### Stile con Params e JsonNode
 
@@ -596,7 +632,7 @@ In [`examples/`](examples) ci sono programmi Java a file singolo (sandbox di def
 ```bash
 ./mvnw -q package -DskipTests
 ./mvnw -q dependency:build-classpath -Dmdep.outputFile=target/cp.txt -Dmdep.includeScope=runtime
-DOKICASA_API_KEY=... java -cp "target/dokicasa-sdk-java-0.2.2.jar:$(cat target/cp.txt)" examples/VisuraCatastale.java
+DOKICASA_API_KEY=... java -cp "target/dokicasa-sdk-java-0.3.0.jar:$(cat target/cp.txt)" examples/VisuraCatastale.java
 ```
 
 | | |

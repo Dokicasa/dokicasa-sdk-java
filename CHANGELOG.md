@@ -2,6 +2,32 @@
 
 Le versioni seguono il [versionamento semantico](https://semver.org/lang/it/).
 
+## 0.3.0 — 11/12/2026
+
+Nuova ricerca **atto-compravenduto** (specifica 2026-12-11). Tutto quello che c'era prima funziona
+come prima.
+
+- `AttoCompravenduto`: l'atto di una compravendita da mese, anno e particella. Parametri `month`,
+  `year`, `comune`, `provincia`, `foglio`, `particella`, poi facoltativi `subalterni` (al massimo 60),
+  `otherUnits`, `includeNote`, i dati della vendita (`categoria`, `tipologia`, `classe`, `vani`,
+  `superficie`, `rendita`, `prezzo`, indirizzo, civico, scala, piano, interno). Non accetta
+  `forceRefresh()`: impostarlo è un errore in `build()`. `ScanType.ATTO_COMPRAVENDUTO`.
+- `ScannerRequest.attoCompravenduto()` restituisce `AttoCompravendutoResult`: `stage()`, `found()`
+  (null finché la ricerca gira), `unitsChecked()` / `unitsTotal()`, `units()` (subalterno ->
+  `AttoUnit`), `atti()` ("registro/anno" -> `Atto`), `rankedBy()`, `pdfPath()`. Il PDF si scarica
+  col `downloadDocument(ricerca, ...)` di sempre; nuovo `downloadDocument(Atto, Path)` per un atto
+  qualsiasi. `isNegative()` è true anche per una ricerca conclusa senza atti nel mese.
+- Nuovi enum: `Tipologia` (valori minuscoli, es. `posto_auto`), `AttoStage`, `AttoUnitStatus`,
+  `NotaStatus`.
+- Generatore e validazione: parametri `number` (`BigDecimal`, con setter anche `double`; minimo e
+  massimo anche decimali, es. vani da 0.5), parametri `list` di stringhe (varargs o `List`, copiate;
+  il formato si controlla su ogni elemento e c'è il numero massimo di elementi), campi dei modelli
+  `list` di scalari (`List<String>`) e `map` di modelli (`Map<String, Modello>`), interi con
+  default (`long`). Le mappe vuote che l'API PHP manda come `[]` diventano mappe vuote, e le liste
+  arrivate come oggetto si leggono lo stesso.
+- `docs/ricerche.md` mostra minimo e massimo dei parametri numerici.
+- 240 test (3 e2e saltati senza chiave sandbox).
+
 ## 0.2.2 — 01/12/2026
 
 - `units()` legge prima `/results` e usa le unità dentro il risultato solo se `/results` è vuoto. Prima,

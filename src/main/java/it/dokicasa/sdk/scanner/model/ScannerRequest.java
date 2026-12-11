@@ -55,10 +55,27 @@ public final class ScannerRequest extends ScannerRequestFields {
         return status() == ScannerRequestStatus.ERROR || status() == ScannerRequestStatus.CANCELLED;
     }
 
-    /** Esito negativo: la ricerca e' andata a buon fine ma non c'e' niente (es. nessuna formalita'). */
+    /**
+     * Esito negativo: la ricerca e' andata a buon fine ma non c'e' niente (es. nessuna formalita',
+     * nessun atto nel mese per atto-compravenduto).
+     */
     public boolean isNegative() {
         PdfResult pdf = pdf();
-        return Boolean.TRUE.equals(isEsitoNegativo()) || (pdf != null && pdf.isNotaNegativa());
+        AttoCompravendutoResult atto = attoCompravenduto();
+        return Boolean.TRUE.equals(isEsitoNegativo()) || (pdf != null && pdf.isNotaNegativa())
+                || (atto != null && isSuccessful() && Boolean.FALSE.equals(atto.found()));
+    }
+
+    /**
+     * Il risultato di atto-compravenduto: mentre gira l'avanzamento ({@code stage()},
+     * {@code unitsChecked()} su {@code unitsTotal()}, {@code found()} null), a fine ricerca gli
+     * atti del mese e l'URL dell'atto ({@code pdfPath()}, da scaricare con
+     * {@code dk.scanner().downloadDocument(ricerca, ...)}). Null per gli altri tipi.
+     */
+    public AttoCompravendutoResult attoCompravenduto() {
+        JsonNode result = resultNode();
+        boolean isAtto = scanType() == ScanType.ATTO_COMPRAVENDUTO || (result.has("stage") && result.has("units_total"));
+        return isAtto && result.isObject() ? AttoCompravendutoResult.of(result) : null;
     }
 
     /** Il documento delle ricerche che rendono un PDF (visure, ispezioni, note, mappe, elaborati). */

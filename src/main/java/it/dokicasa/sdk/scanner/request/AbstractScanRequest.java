@@ -4,14 +4,17 @@ import it.dokicasa.sdk.ApiValue;
 import it.dokicasa.sdk.ScanType;
 import it.dokicasa.sdk.exception.InvalidRequestException;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -26,7 +29,7 @@ import java.util.stream.Collectors;
 public abstract class AbstractScanRequest implements ScanRequest {
 
     /** Tipo di un parametro. */
-    protected enum Kind { STRING, INTEGER, BOOLEAN, ENUM }
+    protected enum Kind { STRING, INTEGER, NUMBER, BOOLEAN, ENUM, LIST }
 
     /** Definizione di un parametro, generata dalla specifica. */
     protected static final class ParamDef {
@@ -38,13 +41,18 @@ public abstract class AbstractScanRequest implements ScanRequest {
         final Map<String, String> wire;
         final Pattern regex;
         final String hint;
+        /** Per le liste vale per ogni elemento, come regex e hint. */
         final Integer minLength;
         final Integer maxLength;
-        final Integer min;
-        final Integer max;
+        /** Interi o decimali (0.5): si confrontano come BigDecimal. */
+        final BigDecimal min;
+        final BigDecimal max;
+        /** Tipo degli elementi di una lista (STRING o INTEGER). */
+        final Kind items;
+        final Integer maxItems;
 
         private ParamDef(String name, Kind kind, String required, Class<? extends Enum<?>> enumType, Map<String, String> wire,
-                         String regex, String hint, Integer minLength, Integer maxLength, Integer min, Integer max) {
+                         String regex, String hint, Integer minLength, Integer maxLength, Number min, Number max, Kind items, Integer maxItems) {
             this.name = name;
             this.kind = kind;
             this.required = required;
@@ -54,14 +62,17 @@ public abstract class AbstractScanRequest implements ScanRequest {
             this.hint = hint;
             this.minLength = minLength;
             this.maxLength = maxLength;
-            this.min = min;
-            this.max = max;
+            this.min = min == null ? null : new BigDecimal(min.toString());
+            this.max = max == null ? null : new BigDecimal(max.toString());
+            this.items = items == null ? Kind.STRING : items;
+            this.maxItems = maxItems;
         }
 
         /** Usato dal codice generato. */
         protected static ParamDef of(String name, Kind kind, String required, Class<? extends Enum<?>> enumType, Map<String, String> wire,
-                                     String regex, String hint, Integer minLength, Integer maxLength, Integer min, Integer max) {
-            return new ParamDef(name, kind, required, enumType, wire, regex, hint, minLength, maxLength, min, max);
+                                     String regex, String hint, Integer minLength, Integer maxLength, Number min, Number max,
+                                     Kind items, Integer maxItems) {
+            return new ParamDef(name, kind, required, enumType, wire, regex, hint, minLength, maxLength, min, max, items, maxItems);
         }
 
         boolean isRequired() {
@@ -134,7 +145,7 @@ public abstract class AbstractScanRequest implements ScanRequest {
         Map<String, Object> out = new LinkedHashMap<>(extra);
         for (ParamDef def : definition()) {
             Object value = values.get(def.name);
-            if (value == null) {
+            if (value == null || (value instanceof List && ((List<?>) value).isEmpty())) {
                 continue;
             }
             if (value instanceof ApiValue) {
@@ -216,6 +227,11 @@ public abstract class AbstractScanRequest implements ScanRequest {
             return Collections.emptyList();
         }
 
+        /** Parametri comuni che questo tipo non accetta (es. force_refresh): impostarli e' un errore in build(). */
+        protected Set<String> omittedCommon() {
+            return Collections.emptySet();
+        }
+
         /** URL chiamato in POST a fine ricerca con {@code { scanner_request }}, firmato nell'header Signature. */
         public B webhook(String url) {
             this.webhook = url;
@@ -271,7 +287,7 @@ public abstract class AbstractScanRequest implements ScanRequest {
                 } else if (raw != null) {
                     Object value = coerce(def, raw);
                     if (value == null) {
-                        conversionErrors.put(key, "tipo non valido: atteso " + (def.kind == Kind.ENUM ? "uno dei valori ammessi" : def.kind.name().toLowerCase(Locale.ROOT)));
+                        conversionErrors.put(key, "tipo non valido: atteso " + expected(def));
                     } else {
                         values.put(key, value);
                     }
@@ -280,9 +296,12 @@ public abstract class AbstractScanRequest implements ScanRequest {
             return self();
         }
 
-        /** Imposta un parametro (null lo toglie). Usato dai builder generati. */
+        /** Imposta un parametro (null lo toglie; le liste si copiano). Usato dai builder generati. */
         protected final B set(String name, Object value) {
             conversionErrors.remove(name);
+            if (value instanceof Collection) {
+                value = Collections.unmodifiableList(new ArrayList<>((Collection<?>) value));
+            }
             if (value == null) {
                 values.remove(name);
             } else {
@@ -317,7 +336,7 @@ public abstract class AbstractScanRequest implements ScanRequest {
                     continue;
                 }
                 Object value = values.get(def.name);
-                boolean empty = value == null || (value instanceof String && ((String) value).isEmpty());
+                boolean empty = isEmpty(value);
                 if (empty) {
                     if (def.isRequired()) {
                         errors.put(def.name, "obbligatorio");
@@ -334,21 +353,29 @@ public abstract class AbstractScanRequest implements ScanRequest {
                     }
                     continue;
                 }
-                if (value instanceof String) {
-                    String s = (String) value;
-                    int length = s.codePointCount(0, s.length());
-                    if (def.regex != null && !def.regex.matcher(s).find()) {
-                        errors.put(def.name, def.hint == null ? "formato non valido" : def.hint);
-                    } else if (def.maxLength != null && length > def.maxLength) {
-                        errors.put(def.name, "al massimo " + def.maxLength + " caratteri");
-                    } else if (def.minLength != null && length < def.minLength) {
-                        errors.put(def.name, "almeno " + def.minLength + " caratteri");
+                String error = null;
+                if (value instanceof List) {
+                    List<?> list = (List<?>) value;
+                    if (def.maxItems != null && list.size() > def.maxItems) {
+                        error = "al massimo " + def.maxItems + " elementi (sono " + list.size() + ")";
                     }
-                } else if (value instanceof Integer) {
-                    int n = (Integer) value;
-                    if ((def.min != null && n < def.min) || (def.max != null && n > def.max)) {
-                        errors.put(def.name, "da " + (def.min == null ? "-" : def.min) + " a " + (def.max == null ? "-" : def.max));
+                    for (int i = 0; i < list.size() && error == null; i++) {
+                        Object item = list.get(i);
+                        String itemError = item == null ? "vuoto" : checkValue(def, item);
+                        if (itemError != null) {
+                            error = "elemento " + (i + 1) + (item == null ? "" : " (" + item + ")") + ": " + itemError;
+                        }
                     }
+                } else {
+                    error = checkValue(def, value);
+                }
+                if (error != null) {
+                    errors.put(def.name, error);
+                }
+            }
+            for (String common : omittedCommon()) {
+                if ("force_refresh".equals(common) && forceRefresh != null) {
+                    errors.put(common, "non previsto per " + scanType().value());
                 }
             }
             for (CrossRule rule : crossRules()) {
@@ -369,7 +396,44 @@ public abstract class AbstractScanRequest implements ScanRequest {
         }
 
         private static boolean isEmpty(Object value) {
-            return value == null || (value instanceof String && ((String) value).isEmpty());
+            return value == null || (value instanceof String && ((String) value).isEmpty())
+                    || (value instanceof List && ((List<?>) value).isEmpty());
+        }
+
+        /** Controlla un valore scalare (o un elemento di una lista): null se va bene. */
+        private static String checkValue(ParamDef def, Object value) {
+            if (value instanceof String) {
+                String s = (String) value;
+                int length = s.codePointCount(0, s.length());
+                if (def.regex != null && !def.regex.matcher(s).find()) {
+                    return def.hint == null ? "formato non valido" : def.hint;
+                } else if (def.maxLength != null && length > def.maxLength) {
+                    return "al massimo " + def.maxLength + " caratteri";
+                } else if (def.minLength != null && length < def.minLength) {
+                    return "almeno " + def.minLength + " caratteri";
+                } else if (s.isEmpty()) {
+                    return "vuoto";
+                }
+            } else if (value instanceof Integer || value instanceof BigDecimal) {
+                BigDecimal n = value instanceof Integer ? BigDecimal.valueOf((Integer) value) : (BigDecimal) value;
+                if ((def.min != null && n.compareTo(def.min) < 0) || (def.max != null && n.compareTo(def.max) > 0)) {
+                    return "da " + (def.min == null ? "-" : def.min.toPlainString()) + " a " + (def.max == null ? "-" : def.max.toPlainString());
+                }
+            }
+            return null;
+        }
+
+        private static String expected(ParamDef def) {
+            switch (def.kind) {
+                case ENUM:
+                    return "uno dei valori ammessi";
+                case NUMBER:
+                    return "numero";
+                case LIST:
+                    return "lista di " + (def.items == Kind.INTEGER ? "interi" : "stringhe");
+                default:
+                    return def.kind.name().toLowerCase(Locale.ROOT);
+            }
         }
 
         private static String wireOf(Object value) {
@@ -378,7 +442,12 @@ public abstract class AbstractScanRequest implements ScanRequest {
 
         @SuppressWarnings({"unchecked", "rawtypes"})
         private static Object coerce(ParamDef def, Object raw) {
-            switch (def.kind) {
+            return coerce(def, def.kind, raw);
+        }
+
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        private static Object coerce(ParamDef def, Kind kind, Object raw) {
+            switch (kind) {
                 case STRING:
                     return raw instanceof String ? raw : (raw instanceof Number ? String.valueOf(raw) : null);
                 case INTEGER:
@@ -386,6 +455,23 @@ public abstract class AbstractScanRequest implements ScanRequest {
                         return ((Number) raw).intValue();
                     }
                     return raw instanceof String && ((String) raw).matches("\\d{1,9}") ? Integer.valueOf((String) raw) : null;
+                case NUMBER:
+                    return coerceNumber(raw);
+                case LIST:
+                    Collection<?> items = raw instanceof Collection ? (Collection<?>) raw
+                            : raw instanceof Object[] ? Arrays.asList((Object[]) raw) : null;
+                    if (items == null || def.items == Kind.LIST) {
+                        return null;
+                    }
+                    List<Object> out = new ArrayList<>();
+                    for (Object item : items) {
+                        Object value = item == null ? null : coerce(def, def.items, item);
+                        if (value == null) {
+                            return null;
+                        }
+                        out.add(value);
+                    }
+                    return Collections.unmodifiableList(out);
                 case BOOLEAN:
                     return coerceBoolean(raw);
                 case ENUM:
@@ -396,6 +482,24 @@ public abstract class AbstractScanRequest implements ScanRequest {
                 default:
                     return null;
             }
+        }
+
+        /** 5, 5.5, "5.5" o "5,5" -> BigDecimal; il resto null. */
+        private static BigDecimal coerceNumber(Object raw) {
+            if (raw instanceof BigDecimal) {
+                return (BigDecimal) raw;
+            }
+            if (raw instanceof Integer || raw instanceof Long || raw instanceof Short) {
+                return BigDecimal.valueOf(((Number) raw).longValue());
+            }
+            if (raw instanceof Double || raw instanceof Float) {
+                double d = ((Number) raw).doubleValue();
+                return Double.isFinite(d) ? BigDecimal.valueOf(d) : null;
+            }
+            if (raw instanceof String && ((String) raw).trim().matches("-?\\d{1,15}([.,]\\d{1,10})?")) {
+                return new BigDecimal(((String) raw).trim().replace(',', '.'));
+            }
+            return null;
         }
 
         private static Boolean coerceBoolean(Object raw) {

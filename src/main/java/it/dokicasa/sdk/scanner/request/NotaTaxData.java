@@ -17,12 +17,12 @@ import java.util.Map;
  */
 public final class NotaTaxData extends AbstractScanRequest {
     private static final List<ParamDef> PARAMS = List.of(
-            ParamDef.of("tax_data", Kind.STRING, "true", null, null, null, null, null, null, null, null),
-            ParamDef.of("comune", Kind.STRING, "true", null, null, null, null, null, null, null, null),
-            ParamDef.of("provincia", Kind.STRING, "true", null, null, null, null, null, 2, null, null),
-            ParamDef.of("numero_registro_particolare", Kind.STRING, "true", null, null, "^[0-9]+$", "Numero di registro particolare: solo cifre", null, null, null, null),
-            ParamDef.of("anno_registro", Kind.STRING, "true", null, null, "^[0-9]{4}$", "Anno di 4 cifre", null, null, null, null),
-            ParamDef.of("tipo_nota", Kind.ENUM, "true", TipoNota.class, Map.of("PRIVILEGI_AGRARI", "PRIVILEGI AGRARI"), null, null, null, null, null, null)
+            ParamDef.of("tax_data", Kind.STRING, "true", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("comune", Kind.STRING, "true", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("provincia", Kind.STRING, "true", null, null, null, null, null, 2, null, null, null, null),
+            ParamDef.of("numero_registro_particolare", Kind.STRING, "true", null, null, "^[0-9]+$", "Numero di registro particolare: solo cifre", null, null, null, null, null, null),
+            ParamDef.of("anno_registro", Kind.STRING, "true", null, null, "^[0-9]{4}$", "Anno di 4 cifre", null, null, null, null, null, null),
+            ParamDef.of("tipo_nota", Kind.ENUM, "true", TipoNota.class, Map.of("PRIVILEGI_AGRARI", "PRIVILEGI AGRARI"), null, null, null, null, null, null, null, null)
     );
 
     private NotaTaxData(Builder builder) {

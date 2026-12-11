@@ -4,9 +4,10 @@
 
 Una classe per ogni tipo, in `it.dokicasa.sdk.scanner.request`, con il suo builder: i parametri
 obbligatori sono controllati da `build()`, che lancia `InvalidRequestException` prima di qualsiasi
-chiamata. Tutti i builder hanno in piu' `webhook()`, `callback()`, `forceRefresh()` ed `extra()`.
+chiamata. Tutti i builder hanno in piu' `webhook()`, `callback()`, `forceRefresh()` ed `extra()`
+(salvo dove indicato). Tra parentesi i valori minimo e massimo.
 
-Specifica: versione 2026-12-01.
+Specifica: versione 2026-12-11.
 
 | Classe | Tipo API | Cosa fa |
 |---|---|---|
@@ -28,6 +29,7 @@ Specifica: versione 2026-12-01.
 | [`ImmobiliByName`](#immobilibyname) | `immobili-by-name` | Immobili di una persona da nome e cognome (passo 1: scelta dell'omonimo) |
 | [`ListAddresses`](#listaddresses) | `list-addresses` | Ricerca per indirizzo (passo 1: vie trovate, passo 2: unita' della via) |
 | [`BulkListAddresses`](#bulklistaddresses) | `bulk-list-addresses` | Censimento di zona (piu' vie, o proprietari degli immobili) |
+| [`AttoCompravenduto`](#attocompravenduto) | `atto-compravenduto` | Ricerca dell'atto di una compravendita da mese, anno e particella (visure storiche dei subalterni, poi la nota di trascrizione). Prezzo fisso a ricerca |
 
 ## Catasto
 
@@ -44,7 +46,7 @@ Unita' immobiliari di una particella, con i dati catastali. `POST /api/scanner/c
 | `sezione()` | `sezione` | String |  | Sezione censuaria, per i comuni divisi in sezioni |
 | `sezioneComune()` | `sezione_comune` | String |  | Sezione del comune, per i comuni divisi in sezioni |
 | `withOwners()` | `with_owners` | Boolean |  | Cerca anche i proprietari di ogni unita' trovata (a pagamento, per unita') |
-| `ownersMaxUnits()` | `owners_max_units` | Integer |  | Numero massimo di unita' di cui cercare i proprietari: oltre, non parte nulla (TOO_MANY_UNITS) |
+| `ownersMaxUnits()` | `owners_max_units` | Integer (1-200) |  | Numero massimo di unita' di cui cercare i proprietari: oltre, non parte nulla (TOO_MANY_UNITS) |
 
 ## ElencoImmobili
 
@@ -260,7 +262,7 @@ Ricerca per indirizzo (passo 1: vie trovate, passo 2: unita' della via). `POST /
 | `numeroCivico()` | `numero_civico` | String |  | Numero civico |
 | `searchCatastoType()` | `search_catasto_type` | CatastoType |  | Fabbricati o terreni |
 | `withOwners()` | `with_owners` | Boolean |  | Cerca anche i proprietari di ogni unita' trovata (a pagamento, per unita') |
-| `ownersMaxUnits()` | `owners_max_units` | Integer |  | Numero massimo di unita' di cui cercare i proprietari: oltre, non parte nulla (TOO_MANY_UNITS) |
+| `ownersMaxUnits()` | `owners_max_units` | Integer (1-200) |  | Numero massimo di unita' di cui cercare i proprietari: oltre, non parte nulla (TOO_MANY_UNITS) |
 
 ## BulkListAddresses
 
@@ -269,6 +271,38 @@ Censimento di zona (piu' vie, o proprietari degli immobili). `POST /api/scanner/
 | Metodo del builder | Parametro API | Tipo | Obbligatorio | Descrizione |
 |---|---|---|---|---|
 | `searchMode()` | `search_mode` | SearchMode |  | Modalita' del censimento (senza: censimento di zona semplice) |
+
+## AttoCompravenduto
+
+Ricerca dell'atto di una compravendita da mese, anno e particella (visure storiche dei subalterni, poi la nota di trascrizione). Prezzo fisso a ricerca. `POST /api/scanner/atto-compravenduto`, risultato: `AttoCompravendutoResult`.
+
+Senza `forceRefresh()`: questa ricerca non li accetta.
+
+| Metodo del builder | Parametro API | Tipo | Obbligatorio | Descrizione |
+|---|---|---|---|---|
+| `month()` | `month` | Integer (1-12) | si | Mese della vendita (1-12) |
+| `year()` | `year` | Integer (da 1970) | si | Anno della vendita |
+| `comune()` | `comune` | String | si | Comune: nome, codice ISTAT o codice catastale (es. H501) |
+| `provincia()` | `provincia` | String | si | Sigla della provincia (es. RM). TN e BZ non sono coperte (catasto tavolare) |
+| `foglio()` | `foglio` | String | si | Foglio |
+| `particella()` | `particella` | String | si | Particella |
+| `sezione()` | `sezione` | String |  | Sezione |
+| `sezioneComune()` | `sezione_comune` | String |  | Sezione urbana (es. Napoli, Genova) |
+| `subalterni()` | `subalterni` | List&lt;String&gt;, al massimo 60 |  | Subalterni da controllare, nell'ordine in cui leggerli. Senza, si leggono tutti quelli della particella |
+| `otherUnits()` | `other_units` | Boolean |  | Solo con subalterni: se l'atto non e' tra quelli, prosegue con gli altri della particella |
+| `includeNote()` | `include_note` | Boolean |  | Con false si ferma agli estremi letti in visura e non scarica la nota (pdf_path null) |
+| `categoria()` | `categoria` | String |  | Dati della vendita, tutti facoltativi: fanno leggere prima i subalterni piu' simili, nessuno viene escluso. Categoria catastale: A/2, A02 o A2 |
+| `tipologia()` | `tipologia` | Tipologia |  | In alternativa alla categoria, se non la si conosce |
+| `classe()` | `classe` | String |  | Classe catastale |
+| `vani()` | `vani` | BigDecimal (0.5-100) |  | Consistenza in vani catastali |
+| `superficie()` | `superficie` | BigDecimal (1-100000) |  | Superficie in mq |
+| `rendita()` | `rendita` | BigDecimal (da 0.01) |  | Rendita catastale in euro |
+| `prezzo()` | `prezzo` | BigDecimal (da 1) |  | Prezzo della vendita: distingue box e cantine dalle abitazioni quando mancano categoria e tipologia |
+| `indirizzo()` | `indirizzo` | String |  | Indirizzo |
+| `civico()` | `civico` | String |  | Numero civico |
+| `scala()` | `scala` | String |  | Scala |
+| `piano()` | `piano` | String |  | Piano: T per terra, S1 per primo interrato |
+| `interno()` | `interno` | String |  | Interno |
 
 ## Valori ammessi
 
@@ -382,6 +416,60 @@ Stato della ricerca. `it.dokicasa.sdk.ScannerRequestStatus`
 | `SUCCESS` | `SUCCESS` | Completata |
 | `ERROR` | `ERROR` | Fallita |
 | `CANCELLED` | `CANCELLED` | Annullata (soggetto o documento non trovato) |
+
+### Tipologia
+
+Tipologia dell'immobile venduto (in alternativa alla categoria catastale). `it.dokicasa.sdk.scanner.enums.Tipologia`
+
+| Costante | Valore | Significato |
+|---|---|---|
+| `APPARTAMENTO` | `appartamento` | Appartamento |
+| `VILLA` | `villa` | Villa |
+| `UFFICIO` | `ufficio` | Ufficio |
+| `NEGOZIO` | `negozio` | Negozio |
+| `MAGAZZINO` | `magazzino` | Magazzino |
+| `CANTINA` | `cantina` | Cantina |
+| `LABORATORIO` | `laboratorio` | Laboratorio |
+| `BOX` | `box` | Box |
+| `POSTO_AUTO` | `posto_auto` | Posto auto |
+| `TETTOIA` | `tettoia` | Tettoia |
+| `CAPANNONE` | `capannone` | Capannone |
+
+### AttoStage
+
+Fase della ricerca atto da compravenduto. `it.dokicasa.sdk.scanner.enums.AttoStage`
+
+| Costante | Valore | Significato |
+|---|---|---|
+| `LISTING` | `LISTING` | Elenco dei subalterni |
+| `VISURE` | `VISURE` | Lettura delle visure storiche |
+| `NOTES` | `NOTES` | Scarico dell'atto |
+| `DONE` | `DONE` | Conclusa |
+
+### AttoUnitStatus
+
+Stato della visura di un subalterno. `it.dokicasa.sdk.scanner.enums.AttoUnitStatus`
+
+| Costante | Valore | Significato |
+|---|---|---|
+| `PENDING` | `PENDING` | Da leggere |
+| `DISPATCHED` | `DISPATCHED` | In lettura |
+| `DONE` | `DONE` | Letta |
+| `FAILED` | `FAILED` | Non scaricata |
+| `UNREADABLE` | `UNREADABLE` | Non leggibile |
+
+### NotaStatus
+
+Stato dello scarico della nota di un atto. `it.dokicasa.sdk.scanner.enums.NotaStatus`
+
+| Costante | Valore | Significato |
+|---|---|---|
+| `NOT_REQUESTED` | `NOT_REQUESTED` | Non richiesta (include_note false) |
+| `SKIPPED` | `SKIPPED` | Saltata (atto gia' trovato) |
+| `NOT_AVAILABLE` | `NOT_AVAILABLE` | Dati insufficienti per la nota |
+| `DISPATCHED` | `DISPATCHED` | In scarico |
+| `DONE` | `DONE` | Scaricata |
+| `FAILED` | `FAILED` | Non scaricata |
 
 ### OwnersLookupStatus
 

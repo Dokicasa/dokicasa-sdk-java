@@ -16,16 +16,16 @@ import java.util.List;
  */
 public final class Catasto extends AbstractScanRequest {
     private static final List<ParamDef> PARAMS = List.of(
-            ParamDef.of("comune", Kind.STRING, "true", null, null, null, null, null, null, null, null),
-            ParamDef.of("foglio", Kind.STRING, "true", null, null, "^[A-Za-z0-9]{1,4}$", "Foglio: da 1 a 4 caratteri, lettere o cifre", null, null, null, null),
-            ParamDef.of("particella", Kind.STRING, "true", null, null, "^[0-9]{1,5}(/[0-9A-Za-z]{1,4})?$", "Particella: da 1 a 5 cifre, eventualmente /denominatore", null, null, null, null),
-            ParamDef.of("search_catasto_type", Kind.ENUM, "true", CatastoType.class, null, null, null, null, null, null, null),
-            ParamDef.of("provincia", Kind.STRING, "false", null, null, null, null, null, 2, null, null),
-            ParamDef.of("subalterno", Kind.STRING, "false", null, null, "^[0-9]{1,4}$", "Subalterno: da 1 a 4 cifre", null, null, null, null),
-            ParamDef.of("sezione", Kind.STRING, "false", null, null, "^[A-Za-z0-9]{1,3}$", "Sezione: fino a 3 caratteri, lettere o cifre", null, null, null, null),
-            ParamDef.of("sezione_comune", Kind.STRING, "false", null, null, "^[A-Za-z0-9]{1,10}$", "Sezione del comune: fino a 10 caratteri, lettere o cifre", null, null, null, null),
-            ParamDef.of("with_owners", Kind.BOOLEAN, "false", null, null, null, null, null, null, null, null),
-            ParamDef.of("owners_max_units", Kind.INTEGER, "false", null, null, null, null, null, null, 1, 200)
+            ParamDef.of("comune", Kind.STRING, "true", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("foglio", Kind.STRING, "true", null, null, "^[A-Za-z0-9]{1,4}$", "Foglio: da 1 a 4 caratteri, lettere o cifre", null, null, null, null, null, null),
+            ParamDef.of("particella", Kind.STRING, "true", null, null, "^[0-9]{1,5}(/[0-9A-Za-z]{1,4})?$", "Particella: da 1 a 5 cifre, eventualmente /denominatore", null, null, null, null, null, null),
+            ParamDef.of("search_catasto_type", Kind.ENUM, "true", CatastoType.class, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("provincia", Kind.STRING, "false", null, null, null, null, null, 2, null, null, null, null),
+            ParamDef.of("subalterno", Kind.STRING, "false", null, null, "^[0-9]{1,4}$", "Subalterno: da 1 a 4 cifre", null, null, null, null, null, null),
+            ParamDef.of("sezione", Kind.STRING, "false", null, null, "^[A-Za-z0-9]{1,3}$", "Sezione: fino a 3 caratteri, lettere o cifre", null, null, null, null, null, null),
+            ParamDef.of("sezione_comune", Kind.STRING, "false", null, null, "^[A-Za-z0-9]{1,10}$", "Sezione del comune: fino a 10 caratteri, lettere o cifre", null, null, null, null, null, null),
+            ParamDef.of("with_owners", Kind.BOOLEAN, "false", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("owners_max_units", Kind.INTEGER, "false", null, null, null, null, null, null, 1, 200, null, null)
     );
 
     private Catasto(Builder builder) {

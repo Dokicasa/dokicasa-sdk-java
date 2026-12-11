@@ -15,9 +15,9 @@ import java.util.List;
  */
 public final class IspezioneTaxData extends AbstractScanRequest {
     private static final List<ParamDef> PARAMS = List.of(
-            ParamDef.of("tax_code", Kind.STRING, "true", null, null, null, null, null, null, null, null),
-            ParamDef.of("comune", Kind.STRING, "sdk", null, null, null, null, null, null, null, null),
-            ParamDef.of("provincia", Kind.STRING, "sdk", null, null, null, null, null, 2, null, null)
+            ParamDef.of("tax_code", Kind.STRING, "true", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("comune", Kind.STRING, "sdk", null, null, null, null, null, null, null, null, null, null),
+            ParamDef.of("provincia", Kind.STRING, "sdk", null, null, null, null, null, 2, null, null, null, null)
     );
 
     private IspezioneTaxData(Builder builder) {

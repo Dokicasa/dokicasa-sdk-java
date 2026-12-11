@@ -1,6 +1,8 @@
 package it.dokicasa.sdk;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import it.dokicasa.sdk.exception.AbortException;
+import it.dokicasa.sdk.exception.DokicasaException;
 import it.dokicasa.sdk.http.TransportResponse;
 import it.dokicasa.sdk.support.FakeTransport;
 import it.dokicasa.sdk.support.TestBase;
@@ -62,6 +64,18 @@ class DownloadTest extends TestBase {
         assertEquals("Bearer tok", http.call(0).header("Authorization"));
         assertEquals("*/*", http.call(0).header("Accept"));
         assertNull(file.body());
+    }
+
+    @Test
+    void theDeedOfAnAttoCompravendutoSearch() throws IOException {
+        JsonNode atto = it.dokicasa.sdk.internal.Json.decode("{\"key\":\"19929/2026\",\"pdf_path\":\"https://api.dokicasa.it/api/visure/2085015445\"}");
+        FakeTransport http = pdfServer();
+        DownloadedFile file = client(http).scanner().downloadDocument(it.dokicasa.sdk.scanner.model.Atto.of(atto), dir.resolve("atto.pdf"));
+        assertEquals(SIZE, file.bytes());
+        assertTrue(http.call(0).url.endsWith("/api/visure/2085015445"));
+
+        JsonNode noPdf = it.dokicasa.sdk.internal.Json.decode("{\"key\":\"1/2026\",\"nota_status\":\"NOT_REQUESTED\"}");
+        assertThrows(DokicasaException.class, () -> client(pdfServer()).scanner().downloadDocument(it.dokicasa.sdk.scanner.model.Atto.of(noPdf), dir));
     }
 
     @Test
